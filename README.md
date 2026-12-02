@@ -89,6 +89,15 @@ TrustGig/
 ## 🤝Contributing Guide
 
 This is a closed group project. All members must follow these rules.
+<br/><br/>
+**Before start working on a feature run:**
+
+```bash
+git checkout main &&
+git pull --ff-only origin main &&
+git checkout YOUR_BRANCH &&
+git merge main
+```
 
 #### Git Workflow
 - **Do not push directly to `main`.** Every contributor works on their own branch named after themselves.
