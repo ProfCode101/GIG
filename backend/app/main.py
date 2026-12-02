@@ -6,7 +6,9 @@ from sqlalchemy import text
 from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import Session
 
-from app.core.database import SessionLocal
+from app.core.database import SessionLocal, get_db
+from app.modules.users.api import handle_user_error, router as users_router
+from app.modules.users.service import UserError
 
 router = APIRouter()
 
@@ -15,7 +17,7 @@ def get_db() -> Iterator[Session]:
     with SessionLocal() as session:
         yield session
 
-gig.com/users/worker
+
 
 @router.get("/health", tags=["Health"])
 def health_check(db: Annotated[Session, Depends(get_db)]) -> dict[str, str]:
@@ -31,4 +33,6 @@ def health_check(db: Annotated[Session, Depends(get_db)]) -> dict[str, str]:
 
 
 app = FastAPI()
+app.add_exception_handler(UserError, handle_user_error)
 app.include_router(router)
+app.include_router(users_router)
