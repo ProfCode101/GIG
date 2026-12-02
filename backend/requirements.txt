@@ -8,4 +8,5 @@ pydantic
 # Authentication & security
 python-jose[cryptography]
 passlib[bcrypt]
+bcrypt>=4
 python-dotenv
