@@ -55,12 +55,13 @@ Deployed on **AWS**. The monorepo contains separate `frontend/` and `backend/` s
 
 ### Backend
 
+**To run backend, first run commands of Docker and then backend.**
+
 ```bash
 cd backend
-python -m venv venv
-source venv/bin/activate        # Windows: venv\Scripts\activate
+python -m venv .venv
+.venv\Scripts\activate          # Linux: source .venv/bin/activate
 pip install -r requirements.txt
-cp .env.example .env            # set DATABASE_URL, JWT_SECRET, etc.
 alembic upgrade head
 uvicorn app.main:app --reload
 ```
@@ -75,6 +76,7 @@ npm run dev
 
 ### Docker (optional)
 ```bash
+cd backend
 docker compose up --build
 ```
 
