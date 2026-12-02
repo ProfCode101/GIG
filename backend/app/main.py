@@ -15,6 +15,7 @@ def get_db() -> Iterator[Session]:
     with SessionLocal() as session:
         yield session
 
+gig.com/users/worker
 
 @router.get("/health", tags=["Health"])
 def health_check(db: Annotated[Session, Depends(get_db)]) -> dict[str, str]:
