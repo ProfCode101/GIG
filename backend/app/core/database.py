@@ -1,25 +1,27 @@
 from collections.abc import Iterator
-from os import getenv
 
-from dotenv import load_dotenv
-from sqlalchemy import create_engine
-from sqlalchemy.engine import make_url
+from sqlalchemy import MetaData, create_engine
+from sqlalchemy.engine import URL, make_url
 from sqlalchemy.orm import DeclarativeBase, Session, sessionmaker
 
-load_dotenv()
+from app.core.config import settings
+
+# Every table in schema.sql lives in the "gig" PostgreSQL schema.
+DB_SCHEMA = "gig"
 
 
 class Base(DeclarativeBase):
-    pass
+    metadata = MetaData(schema=DB_SCHEMA)
 
 
-database_url = getenv("DATABASE_URL")
-engine = None
-if database_url:
+def sqlalchemy_url(database_url: str) -> URL:
     url = make_url(database_url)
     if url.drivername in {"postgres", "postgresql"}:
         url = url.set(drivername="postgresql+psycopg")
-    engine = create_engine(url)
+    return url
+
+
+engine = create_engine(sqlalchemy_url(settings.DATABASE_URL)) if settings.DATABASE_URL else None
 
 SessionLocal = sessionmaker(bind=engine)
 
