@@ -13,6 +13,8 @@ router = APIRouter(prefix="/users", tags=["Users"])
 Database = Annotated[Session, Depends(get_db)]
 
 
+testvar= "test"
+
 @router.post("", status_code=status.HTTP_201_CREATED)
 def create_user(data: UserCreate, db: Database) -> UserRead:
     return service.create_user(db, data)

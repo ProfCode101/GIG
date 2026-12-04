@@ -1,5 +1,5 @@
 from datetime import datetime
-from typing import Annotated, Literal
+from typing import Annotated
 from uuid import UUID
 
 from pydantic import (
@@ -11,9 +11,7 @@ from pydantic import (
     field_validator,
 )
 
-from app.modules.users.models import UserRole
-
-Name = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=120)]
+FullName = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=100)]
 Email = Annotated[
     str,
     StringConstraints(
@@ -25,40 +23,39 @@ Email = Annotated[
 ]
 
 
-def normalize_phone(phone: str) -> str:
-    if phone.startswith("01"):
-        return "+880" + phone[1:]
-    return phone
+def normalize_mobile(mobile: str) -> str:
+    if mobile.startswith("01"):
+        return "+880" + mobile[1:]
+    return mobile
 
 
-Phone = Annotated[
+Mobile = Annotated[
     str,
     StringConstraints(
         strip_whitespace=True,
-        pattern=r"^(?:\+[1-9][0-9]{7,14}|01[3-9][0-9]{8})$",
+        pattern=r"^(?:\+880|0)1[3-9][0-9]{8}$",
     ),
-    AfterValidator(normalize_phone),
+    AfterValidator(normalize_mobile),
 ]
 
 
 class UserCreate(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
-    name: Name
+    full_name: FullName
     email: Email
-    phone: Phone
+    mobile_e164: Mobile
     password: SecretStr
-    role: Literal["client", "worker"]
 
 
 class UserUpdate(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
-    name: Name | None = None
+    full_name: FullName | None = None
     email: Email | None = None
-    phone: Phone | None = None
+    mobile_e164: Mobile | None = None
 
-    @field_validator("name", "email", "phone")
+    @field_validator("full_name", "email", "mobile_e164")
     @classmethod
     def reject_null(cls, value: str | None) -> str:
         if value is None:
@@ -70,9 +67,14 @@ class UserRead(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 
     id: UUID
-    name: str
-    email: str
-    phone: str
-    role: UserRole
-    phone_verified_at: datetime | None
-    suspended_at: datetime | None
+    full_name: str
+    email: str | None
+    mobile_e164: str | None
+    email_verified_at: datetime | None
+    mobile_verified_at: datetime | None
+    status: str
+    verification_status: str
+    verified_at: datetime | None
+    avatar_file_id: UUID | None
+    created_at: datetime
+    updated_at: datetime

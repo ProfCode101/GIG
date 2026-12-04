@@ -7,6 +7,7 @@
 ![PostgreSQL](https://img.shields.io/badge/PostgreSQL-316192?style=flat&logo=postgresql&logoColor=white)
 ![AWS](https://img.shields.io/badge/AWS-232F3E?style=flat&logo=amazonaws&logoColor=white)
 
+[test]
 
 A trust-first marketplace for everyday tasks — cleaning, handyman work, plumbing, dog walking, and more. TrustGig connects verified Clients with verified Gig Workers for local, in-person help.
 Built as a **CSE471: System Analysis and Design** course project (Group 02, Section 6, Fall 2025).

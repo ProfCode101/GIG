@@ -1,3 +1,4 @@
+from datetime import datetime, timezone
 from sqlite3 import IntegrityError as SQLiteIntegrityError
 from uuid import UUID
 
@@ -33,22 +34,32 @@ def create_user(db: Session, data: UserCreate) -> UserRead:
         raise InvalidPassword("Password must contain at least 8 characters and at most 72 UTF-8 bytes")
 
     user = User(
-        name=data.name,
+        full_name=data.full_name,
         email=data.email,
-        phone=data.phone,
-        role=data.role,
+        mobile_e164=data.mobile_e164,
         password_hash=bcrypt.hashpw(password_bytes, bcrypt.gensalt()).decode("ascii"),
+        password_updated_at=datetime.now(timezone.utc),
     )
     db.add(user)
     return _save_user(db, user)
 
 
 def list_users(db: Session, *, limit: int, offset: int) -> list[User]:
-    return list(db.scalars(select(User).order_by(User.id).offset(offset).limit(limit)))
+    statement = (
+        select(User)
+        .where(User.deleted_at.is_(None))
+        .order_by(User.id)
+        .offset(offset)
+        .limit(limit)
+    )
+    return list(db.scalars(statement))
 
 
 def get_user(db: Session, user_id: UUID, *, for_update: bool = False) -> User:
-    user = db.get(User, user_id, with_for_update=for_update)
+    statement = select(User).where(User.id == user_id, User.deleted_at.is_(None))
+    if for_update:
+        statement = statement.with_for_update()
+    user = db.scalar(statement)
     if user is None:
         raise UserNotFound("User not found")
     return user
@@ -57,15 +68,27 @@ def get_user(db: Session, user_id: UUID, *, for_update: bool = False) -> User:
 def update_user(db: Session, user_id: UUID, data: UserUpdate) -> UserRead:
     user = get_user(db, user_id, for_update=True)
     changes = data.model_dump(exclude_unset=True)
-    if "phone" in changes and changes["phone"] != user.phone:
-        user.phone_verified_at = None
+    if "email" in changes and changes["email"] != user.email:
+        user.email_verified_at = None
+    if "mobile_e164" in changes and changes["mobile_e164"] != user.mobile_e164:
+        user.mobile_verified_at = None
     for field, value in changes.items():
         setattr(user, field, value)
     return _save_user(db, user)
 
 
 def delete_user(db: Session, user_id: UUID) -> None:
-    db.delete(get_user(db, user_id, for_update=True))
+    user = get_user(db, user_id, for_update=True)
+    user.full_name = "Deleted user"
+    user.email = None
+    user.email_verified_at = None
+    user.mobile_e164 = None
+    user.mobile_verified_at = None
+    user.password_hash = None
+    user.password_updated_at = None
+    user.avatar_file_id = None
+    user.status = "deactivated"
+    user.deleted_at = datetime.now(timezone.utc)
     db.commit()
 
 
@@ -80,6 +103,6 @@ def _save_user(db: Session, user: User) -> UserRead:
             exc.orig
         ).startswith("UNIQUE constraint failed: users.")
         if getattr(exc.orig, "sqlstate", None) == "23505" or sqlite_duplicate:
-            raise UserConflict("Email or phone number is already in use") from exc
+            raise UserConflict("Email or mobile number is already in use") from exc
         raise
     return result
