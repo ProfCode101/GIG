@@ -6,6 +6,7 @@ from sqlalchemy import text
 from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import Session
 
+from app import models as _models  # noqa: F401  (register every model before relationships are resolved)
 from app.core.database import SessionLocal, get_db
 from app.modules.users.api import handle_user_error, router as users_router
 from app.modules.users.service import UserError
