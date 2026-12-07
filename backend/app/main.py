@@ -10,6 +10,8 @@ from app import models as _models  # noqa: F401  (register every model before re
 from app.core.database import SessionLocal, get_db
 from app.modules.users.api import handle_user_error, router as users_router
 from app.modules.users.service import UserError
+from app.modules.auth.api import handle_auth_error, router as auth_router
+from app.modules.auth.service import AuthError
 
 router = APIRouter()
 
@@ -37,3 +39,5 @@ app = FastAPI()
 app.add_exception_handler(UserError, handle_user_error)
 app.include_router(router)
 app.include_router(users_router)
+app.add_exception_handler(AuthError, handle_auth_error)
+app.include_router(auth_router)
