@@ -37,6 +37,10 @@ class AuthError(Exception):
     status_code = 400
 
 
+class AuthUnavailable(AuthError):
+    status_code = 503
+
+
 class EmailAlreadyUsed(AuthError):
     status_code = 409
 
@@ -86,8 +90,13 @@ def _setting(db: Session, key: str) -> int:
         text(f"select value_int from {DB_SCHEMA}.platform_settings where key = :key"), {"key": key}
     )
     if value is None:
-        raise RuntimeError(f"Setting '{key}' is missing in platform_settings")
+        raise AuthUnavailable("Authentication settings are missing. Apply the database migrations.")
     return int(value)
+
+
+def _require_auth_config() -> None:
+    if not settings.JWT_SECRET_KEY:
+        raise AuthUnavailable("Authentication signing key is not configured")
 
 
 def _to_ip(value: str | None):
@@ -163,6 +172,7 @@ def register_user(db: Session, data: RegisterRequest) -> AccountOut:
 
 def send_phone_otp(db: Session, phone: str, client_ip: str | None) -> None:
     """Create a 6-digit code for an unverified phone and 'text' it."""
+    _require_auth_config()
     user = db.scalar(
         select(User).where(User.mobile_e164 == phone, User.deleted_at.is_(None)).with_for_update()
     )
@@ -231,6 +241,7 @@ def send_phone_otp(db: Session, phone: str, client_ip: str | None) -> None:
 
 def verify_phone_otp(db: Session, phone: str, code: str) -> AccountOut:
     """Check the code. If it is right, mark the phone as verified."""
+    _require_auth_config()
     otp = db.scalar(
         select(PhoneOtp)
         .where(
@@ -289,6 +300,7 @@ def _log_login_attempt(db: Session, email: str, user_id, ip, success: bool, reas
 
 
 def login(db: Session, email: str, password: str, client_ip: str | None) -> LoginOut:
+    _require_auth_config()
     ip = _to_ip(client_ip) or ip_address("0.0.0.0")
     now = db.scalar(select(func.now()))
 

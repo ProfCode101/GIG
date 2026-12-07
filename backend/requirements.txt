@@ -4,6 +4,9 @@ sqlalchemy
 alembic
 psycopg[binary]
 pydantic
+python-multipart
+opencv-python-headless
+Pillow
 
 # Authentication & security
 python-jose[cryptography]
