@@ -7,6 +7,7 @@ import pytest
 from fastapi.testclient import TestClient
 
 from app.main import app
+from app.modules.auth.dependencies import get_current_user
 from app.modules.verification import api, service
 from app.modules.verification.schema import FaceComparison
 
@@ -51,6 +52,7 @@ def liveness(client, submission_id, revision, passed=True):
 
 def test_demo_disabled_by_default(monkeypatch):
     monkeypatch.delenv("VERIFICATION_DEMO_ENABLED", raising=False)
+    monkeypatch.setitem(app.dependency_overrides, get_current_user, lambda: SimpleNamespace(id=uuid4()))
     with TestClient(app) as client:
         assert client.get("/verification/status").status_code == 404
 

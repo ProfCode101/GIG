@@ -1,13 +1,11 @@
 from contextlib import contextmanager
-from ipaddress import ip_address
 from os import getenv
 from typing import Annotated
 from uuid import UUID
 
-from fastapi import APIRouter, Depends, File, Form, Header, HTTPException, Request, Response, UploadFile
-from sqlalchemy.orm import Session
+from fastapi import APIRouter, Depends, File, Form, HTTPException, Response, UploadFile
 
-from app.core.database import get_db
+from app.modules.auth.dependencies import CurrentUser
 from app.modules.users.models import User
 from app.modules.verification import service
 from app.modules.verification.schema import (
@@ -16,32 +14,11 @@ from app.modules.verification.schema import (
 
 router = APIRouter(prefix="/verification", tags=["Verification"])
 store = service.VerificationStore()
-Database = Annotated[Session, Depends(get_db)]
 
 
-def verification_user(
-    request: Request,
-    db: Database,
-    user_id: Annotated[UUID | None, Header(alias="X-Demo-User-ID")] = None,
-) -> User:
-    # Replace this dependency with the authenticated account once auth is ready.
+def verification_user(user: CurrentUser) -> User:
     if getenv("VERIFICATION_DEMO_ENABLED") != "1":
         raise HTTPException(404, "Verification demo is disabled")
-    try:
-        local = request.client is not None and ip_address(request.client.host).is_loopback
-    except ValueError:
-        local = False
-    if not local:
-        # TODO: change later
-        # raise HTTPException(403, "Verification demo is restricted to localhost")
-        pass
-    if user_id is None:
-        raise HTTPException(400, "X-Demo-User-ID is required")
-    user = db.get(User, user_id)
-    if user is None or user.deleted_at is not None:
-        raise HTTPException(404, "User not found")
-    if user.status not in {"active", "pending_verification"}:
-        raise HTTPException(403, "Account cannot start verification")
     return user
 
 
