@@ -76,10 +76,16 @@ npm run dev
 ```
 
 ### Docker (optional)
+Runs PostgreSQL, applies migrations (`alembic upgrade head`), then starts the API on http://localhost:8000 (docs at `/docs`).
 ```bash
 cd backend
-docker compose up --build
+cp .env.example .env             # first time only: set your own database user/password
+docker compose up --build        # add -d to run in the background
+docker compose logs -f backend   # follow API logs
+docker compose down              # stop (add -v to also delete the database volume)
 ```
+Code changes in `backend/app/` reload automatically. After adding a migration, run `docker compose up migrate`.
+Changing `requirements.txt` needs `docker compose up --build`.
 
 ### Project Structure
 ```txt

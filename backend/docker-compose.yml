@@ -1,4 +1,8 @@
 
+# Credentials come from backend/.env (copy .env.example). Compose reads that file automatically.
+x-database-url: &database-url
+  DATABASE_URL: postgresql://${POSTGRES_USER:?set in .env}:${POSTGRES_PASSWORD:?set in .env}@postgres:5432/${POSTGRES_DB:?set in .env}
+
 services:
   postgres:
     image: postgres:16
@@ -6,15 +10,47 @@ services:
     restart: always
 
     environment:
-      POSTGRES_USER: giguser
-      POSTGRES_PASSWORD: gigpassword
-      POSTGRES_DB: gigdatabase
+      POSTGRES_USER: ${POSTGRES_USER:?set in .env}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set in .env}
+      POSTGRES_DB: ${POSTGRES_DB:?set in .env}
 
     ports:
       - "5432:5432"
 
     volumes:
       - postgres_data:/var/lib/postgresql/data
+
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U \"$$POSTGRES_USER\" -d \"$$POSTGRES_DB\""]
+      interval: 2s
+      timeout: 5s
+      retries: 30
+
+  # Runs "alembic upgrade head" once, then exits. The backend starts only if it succeeds.
+  migrate:
+    build: .
+    command: ["alembic", "upgrade", "head"]
+    environment: *database-url
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+  backend:
+    build: .
+    container_name: gig_backend
+    restart: unless-stopped
+    # --reload + the bind mount below: code changes in ./app apply without rebuilding.
+    command: ["uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8000", "--reload"]
+    environment: *database-url
+    ports:
+      - "8000:8000"
+    volumes:
+      - ./app:/code/app
+    depends_on:
+      postgres:
+        condition: service_healthy
+      migrate:
+        condition: service_completed_successfully
 
 volumes:
   postgres_data:
