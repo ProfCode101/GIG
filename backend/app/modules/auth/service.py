@@ -1,23 +1,34 @@
-"""Auth logic: signup and phone verification (OTP)."""
+"""Auth logic: signup, phone verification (OTP) and login."""
 
 import hmac
 import secrets
 from datetime import datetime, timedelta, timezone
 from ipaddress import ip_address
+from math import ceil
 
 from sqlalchemy import func, select, text, update
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
+from app.core.config import settings
 from app.core.database import DB_SCHEMA
-from app.core.security import hash_otp_code, hash_password
+from app.core.security import (
+    create_access_token,
+    hash_identifier,
+    hash_otp_code,
+    hash_password,
+    verify_password,
+)
 from app.integrations.sms_client import send_sms
-from app.modules.auth.models import PhoneOtp
-from app.modules.auth.schemas import AccountOut, RegisterRequest
+from app.modules.auth.models import AuthAttempt, PhoneOtp
+from app.modules.auth.schemas import AccountOut, LoginOut, RegisterRequest
 from app.modules.profiles.models import ClientProfile, GigWorkerProfile
 from app.modules.users.models import User
 
 OTP_PURPOSE = "verify_phone"
+
+# Used when an email does not exist, so a wrong email takes as long to answer as a wrong password.
+_DUMMY_HASH = hash_password("not-a-real-password")
 
 
 class AuthError(Exception):
@@ -48,6 +59,22 @@ class InvalidOtp(AuthError):
 
 class OtpTooManyAttempts(AuthError):
     status_code = 429
+
+
+class InvalidCredentials(AuthError):
+    status_code = 401
+
+
+class AccountLocked(AuthError):
+    status_code = 429
+
+
+class TooManyLoginAttempts(AuthError):
+    status_code = 429
+
+
+class AccountNotActive(AuthError):
+    status_code = 403
 
 
 # ---------- small helpers ----------
@@ -90,6 +117,11 @@ def _to_account(user: User, roles: list[str]) -> AccountOut:
         phone_verified_at=user.mobile_verified_at,
         roles=roles,
     )
+
+
+def get_account(db: Session, user: User) -> AccountOut:
+    """The public view of an account, including its roles."""
+    return _to_account(user, _get_roles(db, user.id))
 
 
 # ---------- signup ----------
@@ -237,3 +269,90 @@ def verify_phone_otp(db: Session, phone: str, code: str) -> AccountOut:
     db.commit()
 
     return _to_account(user, _get_roles(db, user.id))
+
+
+# ---------- login ----------
+
+
+def _log_login_attempt(db: Session, email: str, user_id, ip, success: bool, reason: str | None = None) -> None:
+    """Write one row to the login log. The email itself is never stored, only a scrambled form."""
+    db.add(
+        AuthAttempt(
+            kind="login",
+            identifier_hmac=hash_identifier(email),
+            user_id=user_id,
+            ip=ip,
+            success=success,
+            failure_reason=reason,
+        )
+    )
+
+
+def login(db: Session, email: str, password: str, client_ip: str | None) -> LoginOut:
+    ip = _to_ip(client_ip) or ip_address("0.0.0.0")
+    now = db.scalar(select(func.now()))
+
+    # Check 1: too many wrong passwords from this network in the last hour?
+    recent_failures = db.scalar(
+        select(func.count())
+        .select_from(AuthAttempt)
+        .where(
+            AuthAttempt.kind == "login",
+            AuthAttempt.ip == ip,
+            AuthAttempt.failure_reason == "bad_credentials",
+            AuthAttempt.created_at > now - timedelta(hours=1),
+        )
+    )
+    if recent_failures >= _setting(db, "login_ip_failures_per_hour"):
+        _log_login_attempt(db, email, None, ip, False, "rate_limited")
+        db.commit()
+        raise TooManyLoginAttempts("Too many failed logins from your network. Please try again later")
+
+    user = db.scalar(
+        select(User).where(User.email == email, User.deleted_at.is_(None)).with_for_update()
+    )
+
+    # Check 2: unknown email. Say the same thing as for a wrong password.
+    if user is None or user.password_hash is None:
+        verify_password(password, _DUMMY_HASH)
+        _log_login_attempt(db, email, None, ip, False, "bad_credentials")
+        db.commit()
+        raise InvalidCredentials("Incorrect email or password")
+
+    # Check 3: is the account locked after too many wrong passwords?
+    if user.locked_until is not None and user.locked_until > now:
+        minutes = ceil((user.locked_until - now).total_seconds() / 60)
+        _log_login_attempt(db, email, user.id, ip, False, "locked")
+        db.commit()
+        raise AccountLocked(f"Too many wrong passwords. Please try again in {minutes} minutes")
+
+    # Check 4: the password itself
+    if not verify_password(password, user.password_hash):
+        user.failed_login_attempts += 1
+        if user.failed_login_attempts >= _setting(db, "login_max_failures"):
+            user.locked_until = now + timedelta(seconds=_setting(db, "lockout_seconds"))
+            user.failed_login_attempts = 0  # fresh start once the lock ends
+        _log_login_attempt(db, email, user.id, ip, False, "bad_credentials")
+        db.commit()  # save the wrong attempt before answering
+        raise InvalidCredentials("Incorrect email or password")
+
+    # Check 5: the password is right, but is the account allowed in?
+    if user.status != "active":
+        _log_login_attempt(db, email, user.id, ip, False, "blocked_status")
+        db.commit()
+        if user.status == "pending_verification":
+            raise AccountNotActive("Please verify your phone number first")
+        raise AccountNotActive("This account is not available")
+
+    # Success
+    user.failed_login_attempts = 0
+    user.locked_until = None
+    user.last_login_at = now
+    _log_login_attempt(db, email, user.id, ip, True)
+    db.commit()
+
+    return LoginOut(
+        access_token=create_access_token(user.id),
+        expires_in=settings.ACCESS_TOKEN_EXPIRE_MINUTES * 60,
+        account=get_account(db, user),
+    )

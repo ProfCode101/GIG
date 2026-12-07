@@ -6,8 +6,11 @@ from sqlalchemy.orm import Session
 
 from app.core.database import get_db
 from app.modules.auth import service
+from app.modules.auth.dependencies import CurrentUser
 from app.modules.auth.schemas import (
     AccountOut,
+    LoginOut,
+    LoginRequest,
     MessageOut,
     PhoneOtpRequest,
     PhoneOtpVerify,
@@ -34,6 +37,18 @@ def send_phone_otp(data: PhoneOtpRequest, request: Request, db: Database):
 @router.post("/phone/verify-otp", response_model=AccountOut)
 def verify_phone_otp(data: PhoneOtpVerify, db: Database):
     return service.verify_phone_otp(db, data.phone, data.code)
+
+
+@router.post("/login", response_model=LoginOut)
+def login(data: LoginRequest, request: Request, db: Database):
+    client_ip = request.client.host if request.client else None
+    return service.login(db, data.email, data.password.get_secret_value(), client_ip)
+
+
+@router.get("/me", response_model=AccountOut)
+def me(user: CurrentUser, db: Database):
+    """Who am I? Needs a valid login token."""
+    return service.get_account(db, user)
 
 
 async def handle_auth_error(_request: Request, exc: Exception) -> JSONResponse:
