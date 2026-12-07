@@ -1,0 +1,8 @@
+.env
+.venv
+**/__pycache__
+*.pyc
+gig_schema.sql
+gig_tests.sql
+Dockerfile
+docker-compose.yml
