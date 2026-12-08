@@ -1,6 +1,6 @@
 from typing import Annotated
 
-from fastapi import APIRouter, Depends, Request, status
+from fastapi import APIRouter, Depends, Request, Response, status
 from fastapi.responses import JSONResponse
 from sqlalchemy.orm import Session
 
@@ -9,12 +9,16 @@ from app.modules.auth import service
 from app.modules.auth.dependencies import CurrentUser
 from app.modules.auth.schemas import (
     AccountOut,
+    ForgotPasswordRequest,
     LoginOut,
     LoginRequest,
     MessageOut,
     PhoneOtpRequest,
     PhoneOtpVerify,
     RegisterRequest,
+    ResetOtpVerify,
+    ResetPasswordRequest,
+    ResetTokenOut,
 )
 
 router = APIRouter(prefix="/auth", tags=["Auth"])
@@ -49,6 +53,33 @@ def login(data: LoginRequest, request: Request, db: Database):
 def me(user: CurrentUser, db: Database):
     """Who am I? Needs a valid login token."""
     return service.get_account(db, user)
+
+
+# ---------- password reset ----------
+
+
+@router.post("/password/forgot", response_model=MessageOut)
+def forgot_password(data: ForgotPasswordRequest, request: Request, db: Database):
+    """Step 1: text a reset code to the account's verified phone."""
+    client_ip = request.client.host if request.client else None
+    service.request_password_reset(db, data.phone, client_ip)
+    # Same answer whether or not the number exists (or is rate-limited), so nobody can probe for accounts
+    return MessageOut(message="If this number belongs to an account, a reset code has been sent.")
+
+
+@router.post("/password/verify-otp", response_model=ResetTokenOut)
+def verify_reset_otp(data: ResetOtpVerify, request: Request, response: Response, db: Database):
+    """Step 2: swap a correct reset code for a short-lived, single-use reset token."""
+    client_ip = request.client.host if request.client else None
+    response.headers["Cache-Control"] = "no-store"  # the token is a secret
+    return service.verify_reset_otp(db, data.phone, data.code, client_ip)
+
+
+@router.post("/password/reset", response_model=MessageOut)
+def reset_password(data: ResetPasswordRequest, db: Database):
+    """Step 3: set the new password. Every existing login is signed out."""
+    service.reset_password(db, data.reset_token, data.new_password.get_secret_value())
+    return MessageOut(message="Your password has been reset. Please log in with your new password.")
 
 
 async def handle_auth_error(_request: Request, exc: Exception) -> JSONResponse:

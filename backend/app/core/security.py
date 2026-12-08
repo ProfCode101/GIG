@@ -50,15 +50,19 @@ def create_access_token(user_id: UUID) -> str:
     return jwt.encode(payload, _secret_key(), algorithm=settings.JWT_ALGORITHM)
 
 
-def decode_access_token(token: str) -> UUID | None:
-    """Return the user id inside a valid token, or None if it is fake or expired."""
+def decode_access_token(token: str) -> tuple[UUID, int] | None:
+    """Return (user id, issued-at in whole seconds) for a valid token, or None if it is fake or expired."""
     try:
         payload = jwt.decode(token, _secret_key(), algorithms=[settings.JWT_ALGORITHM])
-        return UUID(payload["sub"])
-    except (JWTError, KeyError, ValueError):
+        return UUID(payload["sub"]), int(payload["iat"])
+    except (JWTError, KeyError, TypeError, ValueError):
         return None
 
 def hash_otp_code(phone: str, purpose: str, code: str) -> bytes:
     """Scramble an OTP code so the database never stores the real one."""
     message = f"{purpose}:{phone}:{code}".encode("utf-8")
     return hmac.new(_secret_key().encode("utf-8"), message, hashlib.sha256).digest()
+
+def hash_reset_token(token: str) -> bytes:
+    """Scramble a password-reset token. The token is long and random, so a plain SHA-256 is enough."""
+    return hashlib.sha256(token.encode("utf-8")).digest()

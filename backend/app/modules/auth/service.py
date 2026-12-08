@@ -1,4 +1,4 @@
-"""Auth logic: signup, phone verification (OTP) and login."""
+"""Auth logic: signup, phone verification (OTP), login and password reset."""
 
 import hmac
 import secrets
@@ -17,15 +17,17 @@ from app.core.security import (
     hash_identifier,
     hash_otp_code,
     hash_password,
+    hash_reset_token,
     verify_password,
 )
 from app.integrations.sms_client import send_sms
-from app.modules.auth.models import AuthAttempt, PhoneOtp
-from app.modules.auth.schemas import AccountOut, LoginOut, RegisterRequest
+from app.modules.auth.models import AuthAttempt, PasswordResetToken, PhoneOtp
+from app.modules.auth.schemas import AccountOut, LoginOut, RegisterRequest, ResetTokenOut
 from app.modules.profiles.models import ClientProfile, GigWorkerProfile
 from app.modules.users.models import User
 
 OTP_PURPOSE = "verify_phone"
+RESET_OTP_PURPOSE = "password_reset"
 
 # Used when an email does not exist, so a wrong email takes as long to answer as a wrong password.
 _DUMMY_HASH = hash_password("not-a-real-password")
@@ -79,6 +81,10 @@ class TooManyLoginAttempts(AuthError):
 
 class AccountNotActive(AuthError):
     status_code = 403
+
+
+class InvalidResetToken(AuthError):
+    status_code = 400
 
 
 # ---------- small helpers ----------
@@ -167,20 +173,15 @@ def register_user(db: Session, data: RegisterRequest) -> AccountOut:
     return _to_account(user, [data.role])
 
 
-# ---------- phone OTP ----------
+# ---------- phone OTP (shared by phone verification and password reset) ----------
 
 
-def send_phone_otp(db: Session, phone: str, client_ip: str | None) -> None:
-    """Create a 6-digit code for an unverified phone and 'text' it."""
-    _require_auth_config()
-    user = db.scalar(
-        select(User).where(User.mobile_e164 == phone, User.deleted_at.is_(None)).with_for_update()
-    )
-    if user is None or user.mobile_verified_at is not None:
-        # Do nothing, but the caller gives the same answer as for a real send,
-        # so nobody can use this endpoint to find out which numbers are registered.
-        return
+def _issue_otp(db: Session, user: User, phone: str, purpose: str, client_ip: str | None) -> str:
+    """Create a 6-digit code for this phone and purpose. Returns the plain code (only the hash is saved).
 
+    Raises OtpTooSoon / OtpDailyLimit when the phone has asked for too many codes.
+    Does not commit: the caller commits, then sends the code.
+    """
     ttl = _setting(db, "otp_ttl_seconds")
     max_attempts = _setting(db, "otp_max_attempts")
     cooldown = _setting(db, "otp_resend_cooldown_seconds")
@@ -190,7 +191,7 @@ def send_phone_otp(db: Session, phone: str, client_ip: str | None) -> None:
     # Rule 1: wait between sends
     last_sent = db.scalar(
         select(func.max(PhoneOtp.created_at)).where(
-            PhoneOtp.phone_e164 == phone, PhoneOtp.purpose == OTP_PURPOSE
+            PhoneOtp.phone_e164 == phone, PhoneOtp.purpose == purpose
         )
     )
     if last_sent is not None and now - last_sent < timedelta(seconds=cooldown):
@@ -203,19 +204,19 @@ def send_phone_otp(db: Session, phone: str, client_ip: str | None) -> None:
         .select_from(PhoneOtp)
         .where(
             PhoneOtp.phone_e164 == phone,
-            PhoneOtp.purpose == OTP_PURPOSE,
+            PhoneOtp.purpose == purpose,
             PhoneOtp.created_at > now - timedelta(hours=24),
         )
     )
     if sent_today >= per_day:
         raise OtpDailyLimit("Too many codes requested today. Please try again tomorrow")
 
-    # Cancel any older code that is still open (only one open code per phone is allowed)
+    # Cancel any older code that is still open (only one open code per phone and purpose is allowed)
     db.execute(
         update(PhoneOtp)
         .where(
             PhoneOtp.phone_e164 == phone,
-            PhoneOtp.purpose == OTP_PURPOSE,
+            PhoneOtp.purpose == purpose,
             PhoneOtp.consumed_at.is_(None),
             PhoneOtp.superseded_at.is_(None),
         )
@@ -227,26 +228,27 @@ def send_phone_otp(db: Session, phone: str, client_ip: str | None) -> None:
         PhoneOtp(
             user_id=user.id,
             phone_e164=phone,
-            purpose=OTP_PURPOSE,
-            code_hash=hash_otp_code(phone, OTP_PURPOSE, code),  # only the scrambled code is saved
+            purpose=purpose,
+            # The purpose is part of the hash, so a signup code can never be used for a reset
+            code_hash=hash_otp_code(phone, purpose, code),
             expires_at=now + timedelta(seconds=ttl),
             max_attempts=max_attempts,
             request_ip=_to_ip(client_ip),
         )
     )
-    db.commit()  # save first, then send, so the code exists by the time it arrives
-
-    send_sms(phone, f"Your verification code is {code}. It expires in {ttl // 60} minutes.")
+    return code
 
 
-def verify_phone_otp(db: Session, phone: str, code: str) -> AccountOut:
-    """Check the code. If it is right, mark the phone as verified."""
-    _require_auth_config()
+def _consume_otp(db: Session, phone: str, purpose: str, code: str) -> PhoneOtp:
+    """Check a code. If it is right, mark it used (not yet committed) and return it.
+
+    Wrong, expired and over-limit codes are saved before the error is raised.
+    """
     otp = db.scalar(
         select(PhoneOtp)
         .where(
             PhoneOtp.phone_e164 == phone,
-            PhoneOtp.purpose == OTP_PURPOSE,
+            PhoneOtp.purpose == purpose,
             PhoneOtp.consumed_at.is_(None),
             PhoneOtp.superseded_at.is_(None),
         )
@@ -265,21 +267,191 @@ def verify_phone_otp(db: Session, phone: str, code: str) -> AccountOut:
     if otp.attempts >= otp.max_attempts:
         raise OtpTooManyAttempts("Too many wrong codes. Please request a new code")
 
-    expected = hash_otp_code(phone, OTP_PURPOSE, code)
+    expected = hash_otp_code(phone, purpose, code)
     if not hmac.compare_digest(expected, bytes(otp.code_hash)):
         otp.attempts += 1
         db.commit()  # save the wrong attempt before answering
         raise InvalidOtp("Invalid or expired code")
 
+    otp.consumed_at = now
+    return otp
+
+
+def send_phone_otp(db: Session, phone: str, client_ip: str | None) -> None:
+    """Create a 6-digit code for an unverified phone and 'text' it."""
+    _require_auth_config()
+    user = db.scalar(
+        select(User).where(User.mobile_e164 == phone, User.deleted_at.is_(None)).with_for_update()
+    )
+    if user is None or user.mobile_verified_at is not None:
+        # Do nothing, but the caller gives the same answer as for a real send,
+        # so nobody can use this endpoint to find out which numbers are registered.
+        return
+
+    code = _issue_otp(db, user, phone, OTP_PURPOSE, client_ip)
+    db.commit()  # save first, then send, so the code exists by the time it arrives
+
+    ttl = _setting(db, "otp_ttl_seconds")
+    send_sms(phone, f"Your verification code is {code}. It expires in {ttl // 60} minutes.")
+
+
+def verify_phone_otp(db: Session, phone: str, code: str) -> AccountOut:
+    """Check the code. If it is right, mark the phone as verified."""
+    _require_auth_config()
+    otp = _consume_otp(db, phone, OTP_PURPOSE, code)
+
     # Correct code
     user = db.scalar(select(User).where(User.mobile_e164 == phone).with_for_update())
-    otp.consumed_at = now
-    user.mobile_verified_at = now
+    user.mobile_verified_at = otp.consumed_at
     if user.status == "pending_verification":
         user.status = "active"
     db.commit()
 
     return _to_account(user, _get_roles(db, user.id))
+
+
+# ---------- password reset (by SMS) ----------
+#
+# 1. request_password_reset: text a code to the account's verified phone.
+# 2. verify_reset_otp:       a correct code is exchanged for a long, single-use reset token.
+# 3. reset_password:         the token sets the new password and logs out every older login.
+
+
+def _can_reset(user: User | None) -> bool:
+    """Only live, active accounts whose phone has been verified can reset by SMS."""
+    return (
+        user is not None
+        and user.deleted_at is None
+        and user.status == "active"
+        and user.mobile_verified_at is not None
+    )
+
+
+def _log_reset_request(db: Session, phone: str, user_id, ip, reason: str | None) -> None:
+    db.add(
+        AuthAttempt(
+            kind="reset_request",
+            identifier_hmac=hash_identifier(phone),  # the phone itself is never stored here
+            user_id=user_id,
+            ip=ip or ip_address("0.0.0.0"),
+            success=reason is None,
+            failure_reason=reason,
+        )
+    )
+
+
+def request_password_reset(db: Session, phone: str, client_ip: str | None) -> None:
+    """Step 1. Text a reset code if this phone belongs to an account that can reset.
+
+    Never raises for an unknown phone or a rate limit: the caller always gives the same
+    answer, so nobody can use this endpoint to find out which numbers are registered.
+    """
+    _require_auth_config()
+    ip = _to_ip(client_ip)
+    user = db.scalar(
+        select(User).where(User.mobile_e164 == phone, User.deleted_at.is_(None)).with_for_update()
+    )
+    if not _can_reset(user):
+        _log_reset_request(db, phone, user.id if user else None, ip, "bad_credentials")
+        db.commit()
+        return
+
+    try:
+        code = _issue_otp(db, user, phone, RESET_OTP_PURPOSE, client_ip)
+    except (OtpTooSoon, OtpDailyLimit):
+        db.rollback()
+        _log_reset_request(db, phone, user.id, ip, "rate_limited")
+        db.commit()
+        return
+
+    _log_reset_request(db, phone, user.id, ip, None)
+    db.commit()  # save first, then send
+
+    ttl = _setting(db, "otp_ttl_seconds")
+    send_sms(
+        phone,
+        f"Your password reset code is {code}. It expires in {ttl // 60} minutes. "
+        "If you did not ask for this, ignore this message.",
+    )
+
+
+def verify_reset_otp(db: Session, phone: str, code: str, client_ip: str | None) -> ResetTokenOut:
+    """Step 2. Exchange a correct reset code for a single-use reset token."""
+    _require_auth_config()
+    otp = _consume_otp(db, phone, RESET_OTP_PURPOSE, code)
+
+    user = db.scalar(select(User).where(User.id == otp.user_id).with_for_update())
+    if not _can_reset(user):
+        # The account changed (suspended, deleted...) after the code was sent
+        db.commit()  # keep the code used up
+        raise InvalidOtp("Invalid or expired code")
+
+    now = otp.consumed_at
+    ttl = _setting(db, "sms_reset_token_ttl_seconds")
+
+    # Only one live reset token per user: cancel any older one first
+    db.execute(
+        update(PasswordResetToken)
+        .where(
+            PasswordResetToken.user_id == user.id,
+            PasswordResetToken.used_at.is_(None),
+            PasswordResetToken.invalidated_at.is_(None),
+        )
+        .values(invalidated_at=now)
+    )
+    db.flush()
+
+    token = secrets.token_urlsafe(32)
+    db.add(
+        PasswordResetToken(
+            user_id=user.id,
+            token_hash=hash_reset_token(token),  # only the scrambled token is saved
+            channel="sms",
+            expires_at=now + timedelta(seconds=ttl),
+            requester_ip=_to_ip(client_ip),
+        )
+    )
+    db.commit()
+
+    return ResetTokenOut(reset_token=token, expires_in=ttl)
+
+
+def reset_password(db: Session, token: str, new_password: str) -> None:
+    """Step 3. Use a reset token to set a new password."""
+    _require_auth_config()
+    reset = db.scalar(
+        select(PasswordResetToken)
+        .where(PasswordResetToken.token_hash == hash_reset_token(token))
+        .with_for_update()
+    )
+    if reset is None or reset.used_at is not None or reset.invalidated_at is not None:
+        raise InvalidResetToken("This reset request is invalid or has expired. Please start again")
+
+    now = db.scalar(select(func.now()))
+    if reset.expires_at <= now:
+        reset.invalidated_at = now
+        db.commit()
+        raise InvalidResetToken("This reset request is invalid or has expired. Please start again")
+
+    user = db.scalar(select(User).where(User.id == reset.user_id).with_for_update())
+    if not _can_reset(user):
+        reset.invalidated_at = now
+        db.commit()
+        raise InvalidResetToken("This reset request is invalid or has expired. Please start again")
+
+    user.password_hash = hash_password(new_password)
+    # Every login token issued before this moment stops working (see auth/dependencies.py)
+    user.password_updated_at = now
+    # Proving the phone is enough to lift a lockout from wrong passwords
+    user.failed_login_attempts = 0
+    user.locked_until = None
+    reset.used_at = now
+    db.commit()
+
+    send_sms(
+        user.mobile_e164,
+        "Your password was changed. If this was not you, contact support right away.",
+    )
 
 
 # ---------- login ----------

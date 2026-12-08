@@ -10,7 +10,6 @@ from pydantic import (
     ConfigDict,
     SecretStr,
     StringConstraints,
-    field_validator,
 )
 
 # Full name: spaces at the ends are removed, 1 to 100 characters (the database allows 100)
@@ -46,6 +45,22 @@ Phone = Annotated[
 ]
 
 
+def check_password(value: SecretStr) -> SecretStr:
+    """The password rules, shared by signup and password reset."""
+    text = value.get_secret_value()
+    if len(text) < 8:
+        raise ValueError("Password must be at least 8 characters")
+    if len(text.encode("utf-8")) > 72:
+        raise ValueError("Password is too long (72 bytes at most)")
+    return value
+
+
+# A new password: SecretStr stops it from showing up in logs
+NewPassword = Annotated[SecretStr, AfterValidator(check_password)]
+
+OtpCode = Annotated[str, StringConstraints(strip_whitespace=True, pattern=r"^[0-9]{6}$")]
+
+
 class RegisterRequest(BaseModel):
     """What the user sends when creating an account."""
 
@@ -54,18 +69,8 @@ class RegisterRequest(BaseModel):
     full_name: FullName
     email: Email
     phone: Phone
-    password: SecretStr  # SecretStr stops the password from showing up in logs
+    password: NewPassword
     role: Literal["client", "worker"]
-
-    @field_validator("password")
-    @classmethod
-    def check_password(cls, value: SecretStr) -> SecretStr:
-        text = value.get_secret_value()
-        if len(text) < 8:
-            raise ValueError("Password must be at least 8 characters")
-        if len(text.encode("utf-8")) > 72:
-            raise ValueError("Password is too long (72 bytes at most)")
-        return value
 
 
 class AccountOut(BaseModel):
@@ -89,7 +94,7 @@ class PhoneOtpVerify(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     phone: Phone
-    code: Annotated[str, StringConstraints(strip_whitespace=True, pattern=r"^[0-9]{6}$")]
+    code: OtpCode
 
 
 class MessageOut(BaseModel):
@@ -107,3 +112,31 @@ class LoginOut(BaseModel):
     token_type: str = "bearer"
     expires_in: int  # seconds until the token stops working
     account: AccountOut
+
+
+# ---------- password reset ----------
+
+
+class ForgotPasswordRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    phone: Phone
+
+
+class ResetOtpVerify(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    phone: Phone
+    code: OtpCode
+
+
+class ResetTokenOut(BaseModel):
+    reset_token: str
+    expires_in: int  # seconds until the reset token stops working
+
+
+class ResetPasswordRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    reset_token: Annotated[str, StringConstraints(strip_whitespace=True, min_length=20, max_length=200)]
+    new_password: NewPassword
