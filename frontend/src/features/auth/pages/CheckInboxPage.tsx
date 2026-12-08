@@ -5,7 +5,7 @@ import { demoExpiredCode, demoResetCode, maxCodeAttempts, requestPasswordReset, 
 import { AuthFrame, authButton, authTextLink } from '../components/AuthFrame'
 import { AuthIcon } from '../components/AuthIcon'
 import { DemoHint } from '../components/DemoHint'
-import { TextField } from '../components/TextField'
+import { TextField } from '../../../shared/components/TextField'
 import { useCountdown, usePasswordResetFlow } from '../hooks'
 import { resetPaths } from '../resetPaths'
 

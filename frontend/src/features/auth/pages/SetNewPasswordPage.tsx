@@ -4,19 +4,11 @@ import { Link, Navigate, useNavigate } from 'react-router'
 import { resetPassword } from '../api'
 import { AuthFrame, authButton, authTextLink } from '../components/AuthFrame'
 import { AuthIcon } from '../components/AuthIcon'
-import { PasswordStrengthMeter } from '../components/PasswordStrengthMeter'
-import { TextField } from '../components/TextField'
+import { PasswordStrengthMeter } from '../../../shared/components/PasswordStrengthMeter'
+import { TextField } from '../../../shared/components/TextField'
 import { usePasswordResetFlow } from '../hooks'
-import { getPasswordStrength, minPasswordLength } from '../passwordStrength'
+import { getPasswordStrength, minPasswordLength, validateNewPassword } from '../../../shared/utils/passwordStrength'
 import { resetPaths } from '../resetPaths'
-
-const maxPasswordBytes = 72
-
-function validatePassword(password: string) {
-  if (password.length < minPasswordLength) return `Use at least ${minPasswordLength} characters.`
-  if (new TextEncoder().encode(password).length > maxPasswordBytes) return 'That password is too long. Try a shorter one.'
-  return ''
-}
 
 export function SetNewPasswordPage() {
   const navigate = useNavigate()
@@ -31,13 +23,13 @@ export function SetNewPasswordPage() {
   }
 
   const resetToken = reset.resetToken
-  const passwordError = submitted ? validatePassword(password) : ''
+  const passwordError = submitted ? validateNewPassword(password) : ''
   const confirmError = submitted && confirm !== password ? 'Passwords don’t match.' : ''
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
     setSubmitted(true)
-    if (validatePassword(password) || confirm !== password) return
+    if (validateNewPassword(password) || confirm !== password) return
 
     setSaving(true)
     await resetPassword(resetToken, password)

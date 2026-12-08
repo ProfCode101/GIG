@@ -19,9 +19,3 @@ export type VerifyResetCodeResult =
   | { status: 'invalid'; attemptsLeft: number }
   | { status: 'too_many_attempts' }
   | { status: 'expired' }
-
-export type PasswordStrength = {
-  /** 0 when empty, otherwise 1 (weak) to 4 (strong). */
-  score: 0 | 1 | 2 | 3 | 4
-  label: string
-}
