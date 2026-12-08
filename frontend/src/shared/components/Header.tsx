@@ -1,28 +1,36 @@
-import { NavLink } from 'react-router'
+import { Link, NavLink } from 'react-router'
 
 const navigation = [
   { to: '/', label: 'Home' },
-  { to: '/auth', label: 'Auth' },
-  { to: '/tasks', label: 'Tasks' },
+  { to: '/tasks', label: 'Find work' },
+  { to: '/verification', label: 'Verification' },
 ]
 
 export function Header() {
   return (
-    <header className="border-b border-slate-200 bg-white">
-      <div className="mx-auto flex max-w-5xl flex-wrap items-center justify-between gap-x-6 gap-y-2 px-6 py-3">
-        <span className="font-semibold">Gig Platform</span>
-        <nav aria-label="Main navigation" className="flex flex-wrap gap-1">
+    <header className="bg-[#03332b] text-white">
+      <div className="mx-auto flex min-h-[87px] w-full max-w-[1440px] flex-wrap items-center gap-x-6 gap-y-3 px-5 py-4 sm:gap-x-10 sm:px-10 xl:px-20">
+        <Link to="/" aria-label="GIG home" className="text-[32px] leading-none font-bold tracking-tight">
+          GIG.
+        </Link>
+        <nav aria-label="Main navigation" className="order-last flex w-full flex-wrap items-center gap-x-7 gap-y-2 text-sm sm:order-none sm:w-auto">
           {navigation.map(({ to, label }) => (
             <NavLink
               key={to}
               to={to}
-              end
-              className="rounded-md px-3 py-2 text-sm font-medium text-slate-700 hover:bg-slate-100 aria-[current=page]:bg-blue-50 aria-[current=page]:text-blue-800"
+              end={to === '/'}
+              className="py-1 decoration-2 underline-offset-4 hover:underline aria-[current=page]:underline"
             >
               {label}
             </NavLink>
           ))}
         </nav>
+        <NavLink
+          to="/auth"
+          className="ml-auto inline-flex min-h-12 items-center rounded-xl bg-[#2bad80] px-5 text-sm font-semibold text-[#032f26] hover:bg-[#39c094] aria-[current=page]:underline"
+        >
+          Auth
+        </NavLink>
       </div>
     </header>
   )

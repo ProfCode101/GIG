@@ -3,15 +3,13 @@ import { Header } from './Header'
 
 export function MainLayout() {
   return (
-    <div className="flex min-h-dvh flex-col bg-slate-50 text-slate-900">
+    <div className="flex min-h-dvh flex-col bg-[#f2f6f5] text-[#063830]">
       <Header />
-      <main className="mx-auto w-full max-w-5xl flex-1 px-6 py-12">
+      <main className="mx-auto w-full max-w-[1440px] flex-1 px-5 pt-10 pb-16 sm:px-10 lg:pt-12 xl:px-20">
         <Outlet />
       </main>
-      <footer className="border-t border-slate-200 bg-white">
-        <div className="mx-auto max-w-5xl px-6 py-4 text-sm text-slate-600">
-          Gig Platform
-        </div>
+      <footer className="mx-auto w-full max-w-[1440px] px-5 py-6 text-xs text-[#526d65] sm:px-10 xl:px-20">
+        © 2026 GIG
       </footer>
     </div>
   )
