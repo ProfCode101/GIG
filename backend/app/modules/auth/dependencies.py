@@ -26,12 +26,18 @@ def get_current_user(
     if credentials is None:
         raise unauthorized
 
-    user_id = decode_access_token(credentials.credentials)
-    if user_id is None:
+    decoded = decode_access_token(credentials.credentials)
+    if decoded is None:
         raise unauthorized
+    user_id, issued_at = decoded
 
     user = db.get(User, user_id)
     if user is None or user.deleted_at is not None or user.status != "active":
+        raise unauthorized
+
+    # A password change (e.g. a reset) logs out every token issued before it.
+    # The token's "iat" is in whole seconds, so compare against the whole second of the change.
+    if user.password_updated_at is not None and issued_at < int(user.password_updated_at.timestamp()):
         raise unauthorized
     return user
 

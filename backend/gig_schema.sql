@@ -368,7 +368,7 @@ CREATE INDEX user_sessions_active ON user_sessions (user_id) WHERE revoked_at IS
 
 CREATE TABLE auth_attempts (
   id               UUID PRIMARY KEY DEFAULT gen_random_uuid(),
-  kind             VARCHAR(12) NOT NULL CHECK (kind IN ('login','signup','reset_request','otp_send')),
+  kind             VARCHAR(16) NOT NULL CHECK (kind IN ('login','signup','reset_request','otp_send')),
   identifier_hmac  BYTEA NOT NULL,                       -- HMAC of normalized email/phone; raw value never stored
   user_id          UUID REFERENCES users(id),
   ip               INET NOT NULL,
