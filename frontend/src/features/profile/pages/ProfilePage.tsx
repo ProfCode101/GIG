@@ -1,5 +1,5 @@
+import { Link } from 'react-router'
 import { Button } from '../../../shared/components/Button'
-import { demoInitialPassword } from '../api'
 import { describeArea } from '../areas'
 import { ChangePasswordForm } from '../components/ChangePasswordForm'
 import { PersonalDetailsForm } from '../components/PersonalDetailsForm'
@@ -16,6 +16,18 @@ export function ProfilePage() {
       <p role="status" className="py-20 text-center text-[#526d65]">
         Loading your profile…
       </p>
+    )
+  }
+
+  if (state.status === 'signed_out') {
+    return (
+      <div role="alert" className="mx-auto max-w-md py-20 text-center">
+        <h1 className="text-2xl font-semibold">Sign in to see your profile</h1>
+        <p className="mt-2 text-sm text-[#526d65]">Your session has ended or you haven’t signed in yet.</p>
+        <Link to="/auth" className="mt-6 inline-block font-semibold text-[#12684f] underline">
+          Go to sign in
+        </Link>
+      </div>
     )
   }
 
@@ -64,11 +76,6 @@ export function ProfilePage() {
           <ProfileSection id="password" title="Password" description="Changing your password signs you out everywhere else.">
             <ChangePasswordForm email={profile.email} />
           </ProfileSection>
-
-          <p className="text-xs text-[#526d65]">
-            Demo mode · changes are kept in memory until you reload. The demo current password is{' '}
-            <strong>{demoInitialPassword}</strong>.
-          </p>
         </div>
       </div>
     </>

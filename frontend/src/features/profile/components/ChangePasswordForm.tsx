@@ -15,7 +15,7 @@ export function ChangePasswordForm({ email }: { email: string }) {
   const [submitted, setSubmitted] = useState(false)
   const [currentError, setCurrentError] = useState('')
   const [saving, setSaving] = useState(false)
-  const [status, setStatus] = useState('')
+  const [status, setStatus] = useState({ message: '', tone: 'success' as 'success' | 'error' })
 
   const nextError =
     validateNewPassword(form.next) ||
@@ -25,7 +25,7 @@ export function ChangePasswordForm({ email }: { email: string }) {
   function update(field: keyof typeof emptyForm, value: string) {
     setForm((current) => ({ ...current, [field]: value }))
     if (field === 'current') setCurrentError('')
-    setStatus('')
+    setStatus({ message: '', tone: 'success' })
   }
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
@@ -45,10 +45,14 @@ export function ChangePasswordForm({ email }: { email: string }) {
       setCurrentError('That’s not your current password.')
       return
     }
+    if (result.status !== 'changed') {
+      setStatus({ message: result.message, tone: 'error' })
+      return
+    }
 
     setForm(emptyForm)
     setSubmitted(false)
-    setStatus('Password changed. You’ve been signed out on your other devices.')
+    setStatus({ message: 'Password changed. You’ve been signed out on your other devices.', tone: 'success' })
   }
 
   return (
@@ -107,7 +111,7 @@ export function ChangePasswordForm({ email }: { email: string }) {
         <Button type="submit" disabled={saving}>
           {saving ? 'Updating…' : 'Update password'}
         </Button>
-        <SaveStatus message={status} />
+        <SaveStatus message={status.message} tone={status.tone} />
       </div>
     </form>
   )

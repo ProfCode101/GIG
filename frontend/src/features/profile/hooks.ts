@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from 'react'
+import { ApiError } from '../../shared/api/apiClient'
 import { fetchDivisions, fetchProfile, fetchSkillCatalog } from './api'
 import type { Division, Profile, Skill } from './types'
 
@@ -11,6 +12,7 @@ type ProfileData = {
 type ProfileDataState =
   | { status: 'loading' }
   | { status: 'error' }
+  | { status: 'signed_out' }
   | ({ status: 'ready' } & ProfileData)
 
 /** Loads the profile together with the skill catalog and area list it refers to. */
@@ -25,8 +27,9 @@ export function useProfileData() {
       .then(([profile, skills, divisions]) => {
         if (!cancelled) setState({ status: 'ready', profile, skills, divisions })
       })
-      .catch(() => {
-        if (!cancelled) setState({ status: 'error' })
+      .catch((error: unknown) => {
+        if (cancelled) return
+        setState(error instanceof ApiError && error.status === 401 ? { status: 'signed_out' } : { status: 'error' })
       })
 
     return () => {

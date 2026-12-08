@@ -9,9 +9,11 @@ type PhotoPickerProps = {
   savedUrl: string | null
   draft: PhotoDraft
   onChange: (draft: PhotoDraft) => void
+  /** Upload is not available yet: show the avatar only. */
+  disabled?: boolean
 }
 
-export function PhotoPicker({ name, savedUrl, draft, onChange }: PhotoPickerProps) {
+export function PhotoPicker({ name, savedUrl, draft, onChange, disabled = false }: PhotoPickerProps) {
   const inputRef = useRef<HTMLInputElement>(null)
   const [error, setError] = useState('')
   const shownUrl = draft === undefined ? savedUrl : (draft?.previewUrl ?? null)
@@ -37,6 +39,18 @@ export function PhotoPicker({ name, savedUrl, draft, onChange }: PhotoPickerProp
 
     setError('')
     replaceDraft({ file, previewUrl: URL.createObjectURL(file) })
+  }
+
+  if (disabled) {
+    return (
+      <fieldset>
+        <legend className="text-sm font-semibold">Profile photo</legend>
+        <div className="mt-3 flex flex-wrap items-center gap-5">
+          <Avatar name={name} photoUrl={savedUrl} className="size-20 text-xl" />
+          <p className="text-xs text-[#526d65]">Photo upload is coming soon.</p>
+        </div>
+      </fieldset>
+    )
   }
 
   return (

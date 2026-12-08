@@ -42,7 +42,11 @@ export type ProfileDetailsUpdate = {
   photo?: File | null
 }
 
-export type ChangePasswordResult = { status: 'changed' } | { status: 'wrong_current_password' }
+export type ChangePasswordResult =
+  | { status: 'changed' }
+  | { status: 'wrong_current_password' }
+  | { status: 'same_password'; message: string }
+  | { status: 'error'; message: string }
 
 /** Photo edits before saving: a picked file with its preview, `null` to remove, `undefined` for no change. */
 export type PhotoDraft = { file: File; previewUrl: string } | null | undefined

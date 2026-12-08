@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import type { FormEvent } from 'react'
 import { Button } from '../../../shared/components/Button'
+import { errorMessage } from '../../../shared/api/apiClient'
 import { maxSkillsPerWorker, updateWorkerSkills } from '../api'
 import type { Profile, Skill } from '../types'
 import { SaveStatus } from './SaveStatus'
@@ -36,8 +37,8 @@ export function SkillsForm({ profile, catalog, onSaved }: SkillsFormProps) {
     try {
       onSaved(await updateWorkerSkills(selected))
       setStatus({ message: 'Skills saved.', tone: 'success' })
-    } catch {
-      setStatus({ message: 'We couldn’t save your skills. Please try again.', tone: 'error' })
+    } catch (error) {
+      setStatus({ message: `We couldn’t save your skills. ${errorMessage(error)}`, tone: 'error' })
     } finally {
       setSaving(false)
     }

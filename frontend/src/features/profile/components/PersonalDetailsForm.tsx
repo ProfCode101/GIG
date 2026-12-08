@@ -2,7 +2,8 @@ import { useState } from 'react'
 import type { FormEvent } from 'react'
 import { Button } from '../../../shared/components/Button'
 import { TextField } from '../../../shared/components/TextField'
-import { maxBioLength, updateProfileDetails } from '../api'
+import { errorMessage } from '../../../shared/api/apiClient'
+import { maxBioLength, photoUploadEnabled, updateProfileDetails } from '../api'
 import { findAreaSelection } from '../areas'
 import type { AreaSelection, Division, PhotoDraft, Profile } from '../types'
 import { AreaSelect } from './AreaSelect'
@@ -60,8 +61,8 @@ export function PersonalDetailsForm({ profile, divisions, onSaved }: PersonalDet
       setBio(saved.bio)
       onSaved(saved)
       setStatus({ message: 'Profile saved.', tone: 'success' })
-    } catch {
-      setStatus({ message: 'We couldn’t save your changes. Please try again.', tone: 'error' })
+    } catch (error) {
+      setStatus({ message: `We couldn’t save your changes. ${errorMessage(error)}`, tone: 'error' })
     } finally {
       setSaving(false)
     }
@@ -78,7 +79,13 @@ export function PersonalDetailsForm({ profile, divisions, onSaved }: PersonalDet
 
   return (
     <form onSubmit={handleSubmit} noValidate className="space-y-6">
-      <PhotoPicker name={fullName} savedUrl={profile.photoUrl} draft={photo} onChange={edit(setPhoto)} />
+      <PhotoPicker
+        name={fullName}
+        savedUrl={profile.photoUrl}
+        draft={photo}
+        onChange={edit(setPhoto)}
+        disabled={!photoUploadEnabled}
+      />
 
       <TextField
         id="profile-name"

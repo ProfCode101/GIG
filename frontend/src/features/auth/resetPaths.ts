@@ -7,7 +7,6 @@ export const resetPaths = {
   done: `${base}/done`,
   expired: `${base}/expired`,
   tooManyAttempts: `${base}/too-many-attempts`,
-  notFound: `${base}/not-found`,
   login: '/auth',
   signup: '/auth',
 }

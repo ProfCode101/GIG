@@ -17,6 +17,8 @@ export function SetNewPasswordPage() {
   const [confirm, setConfirm] = useState('')
   const [submitted, setSubmitted] = useState(false)
   const [saving, setSaving] = useState(false)
+  const [error, setError] = useState('')
+  const [tokenInvalid, setTokenInvalid] = useState(false)
 
   if (!reset.resetToken) {
     return <Navigate to={resetPaths.request} replace />
@@ -32,8 +34,17 @@ export function SetNewPasswordPage() {
     if (validateNewPassword(password) || confirm !== password) return
 
     setSaving(true)
-    await resetPassword(resetToken, password)
-    updateReset({ resetToken: null, codeExpiresAt: null })
+    setError('')
+    const result = await resetPassword(resetToken, password)
+    setSaving(false)
+
+    if (result.status !== 'done') {
+      setError(result.message)
+      setTokenInvalid(result.status === 'invalid_token')
+      return
+    }
+
+    updateReset({ resetToken: null, codeExpiresAt: null, resendAvailableAt: null })
     navigate(resetPaths.done, { replace: true })
   }
 
@@ -69,7 +80,18 @@ export function SetNewPasswordPage() {
           />
         </div>
 
-        <button type="submit" disabled={saving} className={`mt-5 ${authButton}`}>
+        {error && (
+          <p role="alert" className="mt-5 text-sm text-red-700">
+            {error}{' '}
+            {tokenInvalid && (
+              <Link to={resetPaths.request} className="font-semibold underline">
+                Request a new code
+              </Link>
+            )}
+          </p>
+        )}
+
+        <button type="submit" disabled={saving || tokenInvalid} className={`mt-5 ${authButton}`}>
           <AuthIcon name="arrowUpRight" />
           {saving ? 'Updating…' : 'Update password'}
         </button>
