@@ -82,6 +82,7 @@ class AccountOut(BaseModel):
     phone: str | None
     status: str
     phone_verified_at: datetime | None
+    email_verified_at: datetime | None = None
     roles: list[str]
 
 class PhoneOtpRequest(BaseModel):
@@ -140,3 +141,45 @@ class ResetPasswordRequest(BaseModel):
 
     reset_token: Annotated[str, StringConstraints(strip_whitespace=True, min_length=20, max_length=200)]
     new_password: NewPassword
+
+
+# ---------- email OTP ----------
+
+
+class EmailOtpRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    email: Email
+
+
+class EmailOtpVerify(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    email: Email
+    code: OtpCode
+
+
+class OtpSentOut(BaseModel):
+    """Same reply whether or not a code was actually sent."""
+
+    message: str
+    expires_in: int  # seconds a new code stays valid
+    resend_after: int  # seconds before another code can be requested
+
+
+# ---------- change password (signed in) ----------
+
+
+class ChangePasswordRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    current_password: SecretStr
+    new_password: NewPassword
+
+
+class TokenOut(BaseModel):
+    """A fresh login token: changing the password signs out every older token, including this one."""
+
+    access_token: str
+    token_type: str = "bearer"
+    expires_in: int

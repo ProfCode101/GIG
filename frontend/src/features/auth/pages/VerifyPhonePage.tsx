@@ -4,7 +4,7 @@ import { Link, useLocation } from 'react-router'
 import { sendPhoneOtp, verifyPhoneOtp } from '../api'
 import { AuthFrame, authButton, authTextLink } from '../components/AuthFrame'
 import { AuthIcon } from '../components/AuthIcon'
-import { TextField } from '../components/TextField'
+import { TextField } from '../../../shared/components/TextField'
 import type { Account } from '../types'
 
 function isRecord(value: unknown): value is Record<string, unknown> {

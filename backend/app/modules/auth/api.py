@@ -1,6 +1,6 @@
 from typing import Annotated
 
-from fastapi import APIRouter, Depends, Request, Response, status
+from fastapi import APIRouter, BackgroundTasks, Depends, Request, Response, status
 from fastapi.responses import JSONResponse
 from sqlalchemy.orm import Session
 
@@ -9,16 +9,21 @@ from app.modules.auth import service
 from app.modules.auth.dependencies import CurrentUser
 from app.modules.auth.schemas import (
     AccountOut,
+    ChangePasswordRequest,
+    EmailOtpRequest,
+    EmailOtpVerify,
     ForgotPasswordRequest,
     LoginOut,
     LoginRequest,
     MessageOut,
+    OtpSentOut,
     PhoneOtpRequest,
     PhoneOtpVerify,
     RegisterRequest,
     ResetOtpVerify,
     ResetPasswordRequest,
     ResetTokenOut,
+    TokenOut,
 )
 
 router = APIRouter(prefix="/auth", tags=["Auth"])
@@ -76,15 +81,65 @@ def verify_reset_otp(data: ResetOtpVerify, request: Request, response: Response,
 
 
 @router.post("/password/reset", response_model=MessageOut)
-def reset_password(data: ResetPasswordRequest, db: Database):
+def reset_password(data: ResetPasswordRequest, background: BackgroundTasks, db: Database):
     """Step 3: set the new password. Every existing login is signed out."""
-    service.reset_password(db, data.reset_token, data.new_password.get_secret_value())
+    service.reset_password(db, data.reset_token, data.new_password.get_secret_value(), background)
     return MessageOut(message="Your password has been reset. Please log in with your new password.")
+
+
+@router.post("/password/change", response_model=TokenOut)
+def change_password(data: ChangePasswordRequest, user: CurrentUser, background: BackgroundTasks, db: Database, response: Response):
+    """Signed in: change the password. Other logins are signed out; use the returned token from now on."""
+    response.headers["Cache-Control"] = "no-store"
+    return service.change_password(
+        db, user, data.current_password.get_secret_value(), data.new_password.get_secret_value(), background
+    )
+
+
+# ---------- email verification and password reset by email ----------
+
+
+def _client_ip(request: Request) -> str | None:
+    return request.client.host if request.client else None
+
+
+@router.post("/email/send-otp", response_model=OtpSentOut)
+def send_email_otp(data: EmailOtpRequest, request: Request, background: BackgroundTasks, db: Database):
+    """Email a verification code. Same answer whether or not the email is registered."""
+    return service.send_email_verification_otp(db, data.email, _client_ip(request), background)
+
+
+@router.post("/email/verify-otp", response_model=AccountOut)
+def verify_email_otp(data: EmailOtpVerify, db: Database):
+    return service.verify_email_otp(db, data.email, data.code)
+
+
+@router.post("/password/email/forgot", response_model=OtpSentOut)
+def forgot_password_by_email(
+    data: EmailOtpRequest, request: Request, background: BackgroundTasks, db: Database
+):
+    """Step 1 (email): send a reset code. Same answer whether or not the email has an account."""
+    return service.request_email_password_reset(db, data.email, _client_ip(request), background)
+
+
+@router.post("/password/email/verify-otp", response_model=ResetTokenOut)
+def verify_email_reset_otp(data: EmailOtpVerify, request: Request, response: Response, db: Database):
+    """Step 2 (email): swap a correct reset code for a reset token. Step 3 is /password/reset."""
+    response.headers["Cache-Control"] = "no-store"  # the token is a secret
+    return service.verify_email_reset_otp(db, data.email, data.code, _client_ip(request))
 
 
 async def handle_auth_error(_request: Request, exc: Exception) -> JSONResponse:
     """Turn our AuthError problems into a clean JSON reply."""
+    content = {"detail": str(exc)}
+    if getattr(exc, "error_code", None):
+        content["code"] = exc.error_code
+    content.update(getattr(exc, "extra", {}))
+    headers = {}
+    if "retry_after" in content:
+        headers["Retry-After"] = str(content["retry_after"])
     return JSONResponse(
         status_code=getattr(exc, "status_code", status.HTTP_400_BAD_REQUEST),
-        content={"detail": str(exc)},
+        content=content,
+        headers=headers,
     )

@@ -1,6 +1,18 @@
-import type { PasswordStrength } from './types'
+export type PasswordStrength = {
+  /** 0 when empty, otherwise 1 (weak) to 4 (strong). */
+  score: 0 | 1 | 2 | 3 | 4
+  label: string
+}
 
 export const minPasswordLength = 8
+const maxPasswordBytes = 72
+
+/** The backend's password rule: 8+ characters and at most 72 UTF-8 bytes. Returns '' when valid. */
+export function validateNewPassword(password: string) {
+  if (password.length < minPasswordLength) return `Use at least ${minPasswordLength} characters.`
+  if (new TextEncoder().encode(password).length > maxPasswordBytes) return 'That password is too long. Try a shorter one.'
+  return ''
+}
 
 const labels = ['', 'Weak', 'Fair', 'Good', 'Strong'] as const
 
