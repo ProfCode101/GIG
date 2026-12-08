@@ -185,3 +185,40 @@ class PasswordResetToken(Base):
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=text("now()"))
 
     user: Mapped[User] = relationship(foreign_keys=[user_id])
+
+
+class EmailOtp(Base):
+    """6-digit codes sent by email (email verification and password reset). Only the HMAC is stored."""
+
+    __tablename__ = "email_otps"
+    __table_args__ = (
+        CheckConstraint("email = lower(email)", name="email_otps_email_lower"),
+        CheckConstraint("purpose IN ('verify_email','reset_password')", name="email_otps_purpose"),
+        CheckConstraint("attempts >= 0 AND attempts <= max_attempts", name="email_otps_attempts"),
+        CheckConstraint("expires_at > created_at", name="email_otps_expiry"),
+        CheckConstraint("consumed_at IS NULL OR superseded_at IS NULL", name="email_otps_closed_once"),
+        Index(
+            "email_otps_one_active",
+            "email",
+            "purpose",
+            unique=True,
+            postgresql_where=text("consumed_at IS NULL AND superseded_at IS NULL"),
+        ),
+        Index("email_otps_send_log", "email", "purpose", "created_at"),
+        Index("email_otps_by_user", "user_id"),
+    )
+
+    id: Mapped[UUID] = mapped_column(Uuid, primary_key=True, server_default=text("gen_random_uuid()"))
+    user_id: Mapped[UUID] = mapped_column(Uuid, ForeignKey("users.id", ondelete="CASCADE"))
+    email: Mapped[str] = mapped_column(String(254))
+    purpose: Mapped[str] = mapped_column(String(16))
+    code_hash: Mapped[bytes] = mapped_column(LargeBinary)
+    expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    attempts: Mapped[int] = mapped_column(SmallInteger, server_default=text("0"))
+    max_attempts: Mapped[int] = mapped_column(SmallInteger)
+    consumed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    superseded_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    request_ip: Mapped[IPAddress | None] = mapped_column(INET)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=text("now()"))
+
+    user: Mapped[User] = relationship(foreign_keys=[user_id])

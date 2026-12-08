@@ -1,56 +1,46 @@
-import type { RequestResetResult, VerifyResetCodeResult } from './types'
+import { ApiError, apiPost, errorMessage } from '../../shared/api/apiClient'
+import type { RequestResetResult, ResetPasswordResult, VerifyResetCodeResult } from './types'
 
-/*
- * Demo password-reset service.
- * The backend's reset endpoints (/auth/password/*) are phone-based for now, while this flow is
- * email-only, so these functions simulate the server. Swap their bodies for real requests
- * once email reset endpoints exist; the pages only depend on these signatures.
- */
-
-export const demoResetAccount = 'alex.morgan@gig.test'
-export const demoResetCode = '482290'
-export const demoExpiredCode = '000000'
-
-const codeLifetimeSeconds = 5 * 60
 /** Matches the backend's `otp_max_attempts` setting: wrong tries allowed per code. */
 export const maxCodeAttempts = 5
 
-// Wrong attempts per email for the code that is currently active.
-const wrongAttempts = new Map<string, number>()
-
-function simulateLatency() {
-  return new Promise((resolve) => window.setTimeout(resolve, 600))
-}
+type OtpSentResponse = { message: string; expires_in: number; resend_after: number }
+type ResetTokenResponse = { reset_token: string; expires_in: number }
 
 export async function requestPasswordReset(email: string): Promise<RequestResetResult> {
-  await simulateLatency()
-
-  if (email.trim().toLowerCase() !== demoResetAccount) {
-    return { status: 'not_found' }
+  try {
+    const reply = await apiPost<OtpSentResponse>('/auth/password/email/forgot', { email })
+    return { status: 'sent', expiresInSeconds: reply.expires_in, resendAfterSeconds: reply.resend_after }
+  } catch (error) {
+    if (error instanceof ApiError && error.status === 429) {
+      return { status: 'rate_limited', message: error.message }
+    }
+    return { status: 'error', message: errorMessage(error) }
   }
-
-  wrongAttempts.delete(email.trim().toLowerCase()) // a new code starts with fresh attempts
-  return { status: 'sent', expiresInSeconds: codeLifetimeSeconds }
 }
 
 export async function verifyResetCode(email: string, code: string): Promise<VerifyResetCodeResult> {
-  await simulateLatency()
-  const key = email.trim().toLowerCase()
-  const used = wrongAttempts.get(key) ?? 0
-
-  if (used >= maxCodeAttempts) return { status: 'too_many_attempts' }
-  if (code === demoExpiredCode) return { status: 'expired' }
-
-  if (code !== demoResetCode) {
-    wrongAttempts.set(key, used + 1)
-    const attemptsLeft = maxCodeAttempts - used - 1
-    return attemptsLeft > 0 ? { status: 'invalid', attemptsLeft } : { status: 'too_many_attempts' }
+  try {
+    const reply = await apiPost<ResetTokenResponse>('/auth/password/email/verify-otp', { email, code })
+    return { status: 'verified', resetToken: reply.reset_token }
+  } catch (error) {
+    if (error instanceof ApiError) {
+      if (error.code === 'otp_expired') return { status: 'expired' }
+      if (error.code === 'otp_too_many_attempts') return { status: 'too_many_attempts' }
+      if (error.code === 'otp_invalid') return { status: 'invalid', attemptsLeft: error.attemptsLeft ?? null }
+    }
+    return { status: 'error', message: errorMessage(error) }
   }
-
-  wrongAttempts.delete(key)
-  return { status: 'verified', resetToken: crypto.randomUUID() }
 }
 
-export async function resetPassword(_resetToken: string, _newPassword: string): Promise<void> {
-  await simulateLatency()
+export async function resetPassword(resetToken: string, newPassword: string): Promise<ResetPasswordResult> {
+  try {
+    await apiPost('/auth/password/reset', { reset_token: resetToken, new_password: newPassword })
+    return { status: 'done' }
+  } catch (error) {
+    if (error instanceof ApiError && error.status === 400) {
+      return { status: 'invalid_token', message: error.message }
+    }
+    return { status: 'error', message: errorMessage(error) }
+  }
 }

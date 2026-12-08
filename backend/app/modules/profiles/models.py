@@ -74,6 +74,10 @@ class GigWorkerProfile(Base):
 
     user_id: Mapped[UUID] = mapped_column(Uuid, ForeignKey("users.id", ondelete="RESTRICT"), primary_key=True)
     bio: Mapped[str | None] = mapped_column(Text)
+    # Where the worker takes jobs (added in migration 0006; clients use client_profiles.default_area_id)
+    service_area_id: Mapped[int | None] = mapped_column(
+        Integer, ForeignKey("areas.id", name="gig_worker_profiles_service_area_fk")
+    )
     rating_count: Mapped[int] = mapped_column(Integer, server_default=text("0"))
     rating_sum: Mapped[int] = mapped_column(Integer, server_default=text("0"))
     rating_1: Mapped[int] = mapped_column(Integer, server_default=text("0"))
@@ -87,6 +91,7 @@ class GigWorkerProfile(Base):
     updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=text("now()"))
 
     user: Mapped[User] = relationship(foreign_keys=[user_id])
+    service_area: Mapped[Area | None] = relationship(foreign_keys=[service_area_id])
 
 
 class WorkerSkill(Base):
