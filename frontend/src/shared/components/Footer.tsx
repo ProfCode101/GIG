@@ -14,7 +14,7 @@ const columns = [
     links: [
       { to: '/tasks', label: 'Find work' },
       { to: '/verification', label: 'Get verified' },
-      { to: '/auth', label: 'Create an account' },
+      { to: '/auth/register', label: 'Create an account' },
     ],
   },
   {

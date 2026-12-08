@@ -5,6 +5,37 @@ export type PasswordResetState = {
   resetToken: string | null
 }
 
+export type UserRole = 'client' | 'worker'
+
+export type Account = {
+  id: string
+  full_name: string
+  email: string | null
+  phone: string | null
+  status: string
+  phone_verified_at: string | null
+  roles: UserRole[]
+}
+
+export type RegisterRequest = {
+  full_name: string
+  email: string
+  phone: string
+  password: string
+  role: UserRole
+}
+
+export type LoginResponse = {
+  access_token: string
+  token_type: 'bearer'
+  expires_in: number
+  account: Account
+}
+
+export type MessageResponse = {
+  message: string
+}
+
 export type PasswordResetFlow = {
   reset: PasswordResetState
   updateReset: (change: Partial<PasswordResetState>) => void
