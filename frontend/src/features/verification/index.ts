@@ -1,0 +1,6 @@
+export { EmailVerificationPage } from './pages/EmailVerificationPage'
+export { NationalIdRoutes } from './components/NationalIdRoutes'
+export { NationalIdUploadPage } from './pages/NationalIdUploadPage'
+export { NationalIdReviewPage } from './pages/NationalIdReviewPage'
+export { FaceCheckPage } from './pages/FaceCheckPage'
+export { VerificationStatusPage } from './pages/VerificationStatusPage'
