@@ -1,5 +1,15 @@
 import { Link, Route, Routes } from 'react-router'
-import { AuthPage } from '../features/auth'
+import {
+  AccountNotFoundPage,
+  AuthPage,
+  CheckInboxPage,
+  ForgotPasswordPage,
+  PasswordResetRoutes,
+  PasswordUpdatedPage,
+  ResetCodeExpiredPage,
+  SetNewPasswordPage,
+  TooManyAttemptsPage,
+} from '../features/auth'
 import { HomePage } from '../features/home'
 import { TasksPage } from '../features/tasks'
 import {
@@ -15,9 +25,22 @@ import { MainLayout } from '../shared/components/MainLayout'
 export function AppRoutes() {
   return (
     <Routes>
-      <Route element={<MainLayout />}>
+      <Route element={<MainLayout fullWidth />}>
         <Route index element={<HomePage />} />
-        <Route path="auth" element={<AuthPage />} />
+      </Route>
+      <Route element={<MainLayout />}>
+        <Route path="auth">
+          <Route index element={<AuthPage />} />
+          <Route path="forgot-password" element={<PasswordResetRoutes />}>
+            <Route index element={<ForgotPasswordPage />} />
+            <Route path="verify" element={<CheckInboxPage />} />
+            <Route path="new-password" element={<SetNewPasswordPage />} />
+            <Route path="done" element={<PasswordUpdatedPage />} />
+            <Route path="expired" element={<ResetCodeExpiredPage />} />
+            <Route path="too-many-attempts" element={<TooManyAttemptsPage />} />
+            <Route path="not-found" element={<AccountNotFoundPage />} />
+          </Route>
+        </Route>
         <Route path="tasks" element={<TasksPage />} />
         <Route path="verification">
           <Route index element={<EmailVerificationPage />} />
