@@ -15,6 +15,7 @@ from app.modules.auth.api import handle_auth_error, router as auth_router
 from app.modules.auth.service import AuthError
 from app.modules.profiles.api import router as profiles_router
 from app.modules.profiles.service import ProfileError
+from app.modules.worker_tasks.api import router as worker_tasks_router
 
 router = APIRouter()
 
@@ -47,3 +48,4 @@ app.add_exception_handler(AuthError, handle_auth_error)
 app.include_router(auth_router)
 app.add_exception_handler(ProfileError, handle_auth_error)
 app.include_router(profiles_router)
+app.include_router(worker_tasks_router)

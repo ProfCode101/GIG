@@ -23,7 +23,8 @@ import {
   VerificationStatusPage,
 } from '../features/verification'
 import { MainLayout } from '../shared/components/MainLayout'
-import { TasksPage } from '../features/tasks/pages/TasksPage'
+import { BrowseTasksPage } from '../features/tasks'
+import { OffersPage } from '../features/offers'
 
 export function AppRoutes() {
   return (
@@ -45,7 +46,8 @@ export function AppRoutes() {
             <Route path="too-many-attempts" element={<TooManyAttemptsPage />} />
           </Route>
         </Route>
-        <Route path="tasks" element={<TasksPage />} />
+        <Route path="tasks" element={<BrowseTasksPage />} />
+        <Route path="offers" element={<OffersPage />} />
         <Route path="profile" element={<ProfilePage />} />
         <Route path="verification">
           <Route index element={<EmailVerificationPage />} />
