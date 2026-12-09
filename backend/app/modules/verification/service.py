@@ -9,7 +9,7 @@ from tempfile import TemporaryDirectory
 from threading import Lock, Timer
 from uuid import UUID, uuid4
 
-from app.modules.verification.schema import FaceComparison
+from app.modules.verification.schema import FaceComparison, NidStatus, VerificationFailure, VerificationStatus
 
 MAX_IMAGE_BYTES = 5 * 1024 * 1024
 FACE_THRESHOLD = 0.363
@@ -57,6 +57,7 @@ class SubmissionConflict(RuntimeError):
 class Submission:
     id: UUID
     expires_at: datetime
+    nid_status: NidStatus
     face_matched: bool | None = None
     liveliness_passed: bool | None = None
     face_revision: int = 0
@@ -93,18 +94,21 @@ class VerificationStore:
             raise SubmissionMissing("Verification submission is missing or expired")
         return attempt
 
-    def start(self, user_id: UUID, portrait: bytes) -> UUID:
+    def start(self, user_id: UUID, portrait: bytes | None) -> UUID:
         with self._lock:
             now = datetime.now(timezone.utc)
             self._expire(now)
-            attempt = Submission(uuid4(), now + ATTEMPT_TTL)
+            attempt = Submission(uuid4(), now + ATTEMPT_TTL, "invalid" if portrait is None else "ocr_only")
             image = self._portrait(user_id)
-            staging = image.with_suffix(".partial")
-            try:
-                staging.write_bytes(portrait)
-                staging.replace(image)
-            finally:
-                staging.unlink(missing_ok=True)
+            if portrait is None:
+                image.unlink(missing_ok=True)
+            else:
+                staging = image.with_suffix(".partial")
+                try:
+                    staging.write_bytes(portrait)
+                    staging.replace(image)
+                finally:
+                    staging.unlink(missing_ok=True)
             previous = self._submissions.get(user_id)
             if previous and previous.timer:
                 previous.timer.cancel()
@@ -142,24 +146,40 @@ class VerificationStore:
                 raise SubmissionConflict("A successful face check is required first")
             attempt.liveliness_passed = passed
 
-    def status(self, user_id: UUID, *, phone_verified: bool, account_verified: bool) -> dict:
+    def status(
+        self, user_id: UUID, *, phone_verified: bool, email_verified: bool, account_verified: bool
+    ) -> VerificationStatus:
         with self._lock:
             self._expire(datetime.now(timezone.utc))
             attempt = self._submissions.get(user_id)
             demo_verified = bool(
                 phone_verified and attempt and attempt.face_matched and attempt.liveliness_passed
             )
-            if demo_verified or account_verified:
+            succeeded = account_verified or demo_verified
+            if succeeded:
                 self._portrait(user_id).unlink(missing_ok=True)
-            return {
-                "submission_id": attempt.id if attempt else None,
-                "phone_verified": phone_verified,
-                "nid_status": "ocr_only" if attempt else "not_submitted",
-                "face_matched": attempt.face_matched if attempt else None,
-                "liveliness_passed": attempt.liveliness_passed if attempt else None,
-                "demo_verified": demo_verified,
-                "account_verified": account_verified,
-            }
+
+            reasons: list[VerificationFailure] = []
+            if attempt and not succeeded:
+                if attempt.nid_status == "invalid":
+                    reasons.append("invalid_nid")
+                if attempt.face_matched is False:
+                    reasons.append("face_mismatch")
+                if attempt.liveliness_passed is False:
+                    reasons.append("liveliness_failed")
+
+            return VerificationStatus(
+                submission_id=attempt.id if attempt else None,
+                phone_verified=phone_verified,
+                email_verified=email_verified,
+                nid_status=attempt.nid_status if attempt else "not_submitted",
+                face_matched=attempt.face_matched if attempt else None,
+                liveliness_passed=attempt.liveliness_passed if attempt else None,
+                demo_verified=demo_verified,
+                account_verified=account_verified,
+                status="succeeded" if succeeded else "failed" if reasons else "pending",
+                fail_reasons=reasons,
+            )
 
 
 def decode_image(payload: bytes):
@@ -226,6 +246,20 @@ def _model_path(variable: str, filename: str) -> str:
     return str(path)
 
 
+# OpenCV models are loaded once per model path and reused. The nets are not safe
+# to run concurrently, so each one is used under its own lock.
+_models: dict[tuple[str, str], tuple[object, Lock]] = {}
+_models_lock = Lock()
+
+
+def _cached_model(kind: str, path: str, create):
+    key = (kind, path)
+    with _models_lock:
+        if key not in _models:
+            _models[key] = (create(), Lock())
+        return _models[key]
+
+
 def _one_face(image):
     import cv2
 
@@ -235,8 +269,12 @@ def _one_face(image):
     sampled = cv2.resize(image, None, fx=scale, fy=scale) if scale < 1 else image
 
     try:
-        detector = cv2.FaceDetectorYN.create(path, "", sampled.shape[1::-1], 0.6)
-        _, found = detector.detect(sampled)
+        detector, lock = _cached_model(
+            "yunet", path, lambda: cv2.FaceDetectorYN.create(path, "", sampled.shape[1::-1], 0.6)
+        )
+        with lock:
+            detector.setInputSize(sampled.shape[1::-1])
+            _, found = detector.detect(sampled)
     except cv2.error as exc:
         raise ProcessorUnavailable("YuNet detection failed") from exc
     if found is None or len(found) != 1:
@@ -332,10 +370,11 @@ def compare_faces(portrait: bytes, selfie: bytes) -> FaceComparison:
     source, target = decode_image(portrait), decode_image(selfie)
     source_face, target_face = _one_face(source), _one_face(target)
     try:
-        recognizer = cv2.FaceRecognizerSF.create(path, "")
-        source_feature = recognizer.feature(recognizer.alignCrop(source, source_face))
-        target_feature = recognizer.feature(recognizer.alignCrop(target, target_face))
-        score = float(recognizer.match(source_feature, target_feature, cv2.FaceRecognizerSF_FR_COSINE))
+        recognizer, lock = _cached_model("sface", path, lambda: cv2.FaceRecognizerSF.create(path, ""))
+        with lock:
+            source_feature = recognizer.feature(recognizer.alignCrop(source, source_face))
+            target_feature = recognizer.feature(recognizer.alignCrop(target, target_face))
+            score = float(recognizer.match(source_feature, target_feature, cv2.FaceRecognizerSF_FR_COSINE))
     except cv2.error as exc:
         raise ProcessorUnavailable("SFace comparison failed") from exc
     return FaceComparison(matched=score >= FACE_THRESHOLD, score=round(score, 4))

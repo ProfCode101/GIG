@@ -2,10 +2,8 @@ import { Link } from 'react-router'
 import { verificationButton } from '../components/VerificationFrame'
 import { VerificationStatusCard } from '../components/VerificationStatusCard'
 import { VerificationStatusChecklist } from '../components/VerificationStatusChecklist'
+import type { VerificationFailure } from '../types'
 import { useNationalIdDraft } from '../hooks'
-import type { VerificationStatus } from '../types'
-
-const reviewChecklist = ['Email address confirmed', 'National ID received', 'Liveness check complete']
 
 const verifiedChecklist = [
   'Your verified badge is now on your profile',
@@ -13,47 +11,84 @@ const verifiedChecklist = [
   'Get paid securely with escrow protection',
 ]
 
-export function VerificationStatusPage({ status }: { status: VerificationStatus }) {
-  const verified = status === 'verified'
-  const { draft } = useNationalIdDraft()
-  const profileName = draft.name.trim() || 'Alex Morgan'
-  const initials = profileName.split(/\s+/).slice(0, 2).map((word) => word[0]).join('').toUpperCase()
+const failureMessages: Record<VerificationFailure, string> = {
+  invalid_nid: 'The ID could not be read. Upload a clear photo of the front of your national ID.',
+  face_mismatch: 'The photo did not match the portrait on your ID.',
+  liveliness_failed: 'The movement check did not pass.',
+}
+
+export function VerificationStatusPage() {
+  const { card, progress } = useNationalIdDraft()
+  if (!progress) return null
+  const { status: result } = progress
+
+  const verified = result.status === 'succeeded'
+  const failed = result.status === 'failed'
+  const invalidId = result.fail_reasons.includes('invalid_nid')
+  const demoOnly = result.demo_verified && !result.account_verified
+  const profileName = card?.submission_id === result.submission_id ? card?.full_name?.trim() : null
+  const reviewChecklist = [
+    result.email_verified && 'Email address confirmed',
+    result.phone_verified && 'Phone number confirmed',
+    result.nid_status === 'ocr_only' && 'National ID analyzed',
+    result.face_matched === true && 'Face matched with ID',
+    result.liveliness_passed === true && 'Movement check complete',
+  ].filter((item): item is string => Boolean(item))
+
+  const initials = profileName?.split(/\s+/).slice(0, 2).map((word) => word[0]).join('').toUpperCase()
 
   return (
     <VerificationStatusCard
-      status={status}
-      title={verified ? 'It’s official. You’re verified.' : 'You’re all set. We’re on it.'}
+      status={result.status}
+      badge={demoOnly ? 'Demo verified' : undefined}
+      title={demoOnly ? 'Demo verification complete.' : verified ? 'It’s official. You’re verified.' : failed ? 'Verification failed' : 'Verification pending'}
       description={verified
-        ? 'A little green badge. A big step toward your next great collaboration.'
-        : 'This is what you’ll see while your identity verification is under review.'}
+        ? demoOnly ? 'The demo checks passed. Your account verification status is unchanged.' : 'A little green badge. A big step toward your next great collaboration.'
+        : failed ? 'Review the issues below and retry the affected step.' : 'Your identity verification is still pending.'}
     >
       {verified ? (
         <>
-          <div className="mb-5 flex items-center gap-3">
+          {profileName && <div className="mb-5 flex items-center gap-3">
             <span aria-hidden="true" className="grid size-11 shrink-0 place-items-center rounded-full bg-[#baf3e9] text-sm font-semibold">{initials}</span>
             <div className="min-w-0">
               <p className="text-sm font-semibold break-words">{profileName} <span aria-hidden="true">✓</span></p>
-              <p className="mt-0.5 text-xs text-[#526d65]">Identity verified · Ready to work</p>
+              <p className="mt-0.5 text-xs text-[#526d65]">{demoOnly ? 'Demo checks passed' : 'Identity verified · Ready to work'}</p>
             </div>
-          </div>
-          <VerificationStatusChecklist items={verifiedChecklist} />
+          </div>}
+          <VerificationStatusChecklist items={demoOnly ? reviewChecklist : verifiedChecklist} />
         </>
       ) : (
         <>
-          <VerificationStatusChecklist items={reviewChecklist} outlined />
-          <div className="mt-5 flex items-start gap-3 rounded-xl bg-[#baf3e9] p-4">
-            <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" className="size-5 shrink-0">
-              <path d="M12 3 20 6v5c0 5-3.5 8.5-8 10-4.5-1.5-8-5-8-10V6l8-3Z" />
-              <path d="m9 12 2 2 4-4" />
-            </svg>
-            <div>
-              <p className="text-sm font-semibold">What happens next?</p>
-              <p className="mt-0.5 text-xs leading-5 text-[#435f57]">Once review is complete, this page shows your verification result.</p>
+          {reviewChecklist.length > 0 && <VerificationStatusChecklist items={reviewChecklist} outlined />}
+          {failed ? (
+            <div className="mt-5 rounded-xl bg-red-50 p-4 text-sm text-red-800">
+              <p className="font-semibold">Why verification failed</p>
+              <ul className="mt-2 list-disc space-y-1 pl-5">
+                {result.fail_reasons.map((reason) => <li key={reason}>{failureMessages[reason]}</li>)}
+              </ul>
             </div>
-          </div>
+          ) : (
+            <div className="mt-5 rounded-xl bg-[#baf3e9] p-4">
+              <p className="text-sm font-semibold">What happens next?</p>
+              <p className="mt-0.5 text-xs leading-5 text-[#435f57]">
+                {!result.email_verified
+                  ? 'Verify your email address to continue.'
+                  : result.nid_status === 'not_submitted'
+                    ? 'Upload your national ID to start verification.'
+                    : !result.phone_verified
+                      ? 'Confirm your phone number to complete demo verification.'
+                      : 'Check back here for the latest verification status.'}
+              </p>
+            </div>
+          )}
         </>
       )}
 
+      {failed && (
+        <Link to={invalidId ? '/verification/national-id?replace=1' : '/verification/face-check'} className="mt-5 inline-block text-sm font-semibold underline">
+          {invalidId ? 'Upload a new ID' : 'Retake face check'}
+        </Link>
+      )}
       <div className="mt-5 grid gap-5 text-center">
         <Link to="/tasks" className={verificationButton}>
           {verified && <span aria-hidden="true">→</span>}
@@ -64,14 +99,6 @@ export function VerificationStatusPage({ status }: { status: VerificationStatus 
         </Link>
       </div>
 
-      <p className="mt-5 text-center text-[11px] text-[#526d65]">
-        Demo status · {verified ? 'Sample verification result' : 'Reference DEMO-0842'}
-      </p>
-      <div className="mt-2 text-center">
-        <Link to={verified ? '/verification/status' : '/verification/status/verified'} className="text-xs font-medium text-[#12684f] underline underline-offset-2">
-          {verified ? 'Preview pending status' : 'Preview verified status'}
-        </Link>
-      </div>
     </VerificationStatusCard>
   )
 }

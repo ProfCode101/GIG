@@ -1,5 +1,6 @@
-import { Link, Route, Routes } from 'react-router'
+import { Link, Navigate, Route, Routes } from 'react-router'
 import {
+  AccountNotFoundPage,
   AuthPage,
   CheckInboxPage,
   ForgotPasswordPage,
@@ -9,8 +10,10 @@ import {
   ResetCodeExpiredPage,
   SetNewPasswordPage,
   TooManyAttemptsPage,
-  VerifyPhonePage,
+  VerifyEmailPage,
 } from '../features/auth'
+import { CreateTaskPage } from '../features/client'
+import { DashboardPage } from '../features/dashboard'
 import { HomePage } from '../features/home'
 import { ProfilePage } from '../features/profile'
 
@@ -36,7 +39,8 @@ export function AppRoutes() {
         <Route path="auth">
           <Route index element={<AuthPage />} />
           <Route path="register" element={<RegisterPage />} />
-          <Route path="verify-phone" element={<VerifyPhonePage />} />
+          <Route path="verify-email" element={<VerifyEmailPage />} />
+          <Route path="verify-phone" element={<Navigate to="/auth/verify-email" replace />} />
           <Route path="forgot-password" element={<PasswordResetRoutes />}>
             <Route index element={<ForgotPasswordPage />} />
             <Route path="verify" element={<CheckInboxPage />} />
@@ -44,19 +48,22 @@ export function AppRoutes() {
             <Route path="done" element={<PasswordUpdatedPage />} />
             <Route path="expired" element={<ResetCodeExpiredPage />} />
             <Route path="too-many-attempts" element={<TooManyAttemptsPage />} />
+            <Route path="not-found" element={<AccountNotFoundPage />} />
           </Route>
         </Route>
         <Route path="tasks" element={<BrowseTasksPage />} />
         <Route path="offers" element={<OffersPage />} />
+        <Route path="client/tasks/new" element={<CreateTaskPage />} />
+        <Route path="dashboard" element={<DashboardPage />} />
         <Route path="profile" element={<ProfilePage />} />
         <Route path="verification">
-          <Route index element={<EmailVerificationPage />} />
           <Route element={<NationalIdRoutes />}>
+            <Route index element={<EmailVerificationPage />} />
             <Route path="national-id" element={<NationalIdUploadPage />} />
             <Route path="national-id/review" element={<NationalIdReviewPage />} />
             <Route path="face-check" element={<FaceCheckPage />} />
-            <Route path="status" element={<VerificationStatusPage status="pending" />} />
-            <Route path="status/verified" element={<VerificationStatusPage status="verified" />} />
+            <Route path="status" element={<VerificationStatusPage />} />
+            <Route path="status/verified" element={<Navigate to="/verification/status" replace />} />
           </Route>
         </Route>
         <Route

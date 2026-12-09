@@ -1,7 +1,38 @@
-import { ApiError, apiPost, errorMessage } from '../../shared/api/apiClient'
-import type { SendCodeResult, VerifyEmailResult } from './types'
+import { ApiError, apiGet, apiPost, apiPostForm, errorMessage } from '../../shared/api/apiClient'
+import type { SendCodeResult } from '../auth/types';
+import type { AnalyzedCard, FaceCheckResult, VerificationStatusResponse } from './types'
 
 type OtpSentResponse = { message: string; expires_in: number; resend_after: number }
+
+export function analyzeNationalId(image: File, signal?: AbortSignal): Promise<AnalyzedCard> {
+  const body = new FormData()
+  body.append('image', image)
+  return apiPostForm('/verification/analyze', body, signal)
+}
+
+export async function submitFaceCheck(
+  submissionId: string,
+  photo: Blob,
+  passed: boolean,
+  signal?: AbortSignal,
+): Promise<FaceCheckResult> {
+  const body = new FormData()
+  body.append('submission_id', submissionId)
+  body.append('photo', photo, 'face-check.jpg')
+  const result = await apiPostForm<FaceCheckResult>('/verification/face_check', body, signal)
+  if (!result.matched) {
+    throw new ApiError(422, 'The photo did not match your ID portrait. Try again with a clear, straight-on photo.')
+  }
+
+  await apiPost('/verification/liveliness', {
+    submission_id: submissionId,
+    face_revision: result.face_revision,
+    passed,
+  }, signal)
+  return result
+}
+
+
 
 export async function sendEmailVerificationCode(email: string): Promise<SendCodeResult> {
   try {
@@ -15,16 +46,6 @@ export async function sendEmailVerificationCode(email: string): Promise<SendCode
   }
 }
 
-export async function verifyEmailCode(email: string, code: string): Promise<VerifyEmailResult> {
-  try {
-    await apiPost('/auth/email/verify-otp', { email, code })
-    return { status: 'verified' }
-  } catch (error) {
-    if (error instanceof ApiError) {
-      if (error.code === 'otp_expired') return { status: 'expired' }
-      if (error.code === 'otp_too_many_attempts') return { status: 'too_many_attempts' }
-      if (error.code === 'otp_invalid') return { status: 'invalid', attemptsLeft: error.attemptsLeft ?? null }
-    }
-    return { status: 'error', message: errorMessage(error) }
-  }
+export function getVerificationStatus(signal?: AbortSignal) {
+  return apiGet<VerificationStatusResponse>('/verification/status', signal)
 }

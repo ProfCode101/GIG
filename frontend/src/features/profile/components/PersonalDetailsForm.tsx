@@ -106,7 +106,7 @@ export function PersonalDetailsForm({ profile, divisions, onSaved }: PersonalDet
           type="email"
           value={profile.email}
           readOnly
-          hint="Verified · can’t be changed."
+          hint={profile.emailVerified ? 'Verified · can’t be changed.' : 'Not verified yet · can’t be changed here.'}
           inputClassName="bg-[#f2f6f5] text-[#526d65]"
         />
         <TextField
@@ -115,7 +115,7 @@ export function PersonalDetailsForm({ profile, divisions, onSaved }: PersonalDet
           type="tel"
           value={profile.mobile}
           readOnly
-          hint="Verified · can’t be changed."
+          hint={profile.mobileVerified ? 'Verified · can’t be changed.' : 'Not verified yet · can’t be changed here.'}
           inputClassName="bg-[#f2f6f5] text-[#526d65]"
         />
       </div>

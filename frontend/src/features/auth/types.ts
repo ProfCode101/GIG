@@ -16,6 +16,7 @@ export type Account = {
   phone: string | null
   status: string
   phone_verified_at: string | null
+  email_verified_at: string | null
   roles: UserRole[]
 }
 
@@ -43,9 +44,9 @@ export type PasswordResetFlow = {
   updateReset: (change: Partial<PasswordResetState>) => void
 }
 
-/** The backend answers the same way whether or not the email has an account. */
 export type RequestResetResult =
   | { status: 'sent'; expiresInSeconds: number; resendAfterSeconds: number }
+  | { status: 'not_found' }
   | { status: 'rate_limited'; message: string }
   | { status: 'error'; message: string }
 
@@ -57,3 +58,26 @@ export type VerifyResetCodeResult =
   | { status: 'error'; message: string }
 
 export type ResetPasswordResult = { status: 'done' } | { status: 'invalid_token'; message: string } | { status: 'error'; message: string }
+
+export type SendCodeResult =
+  | { status: 'sent'; expiresInSeconds: number; resendAfterSeconds: number }
+  | { status: 'rate_limited'; message: string; retryAfterSeconds: number | null }
+  | { status: 'error'; message: string }
+
+export type VerifyEmailResult =
+  | { status: 'verified'; account: Account }
+  | { status: 'invalid'; attemptsLeft: number | null }
+  | { status: 'expired' }
+  | { status: 'too_many_attempts' }
+  | { status: 'error'; message: string }
+
+export type EmailVerificationRouteState = {
+  email: string
+  resendAvailableAt?: number
+  codeSent?: boolean
+  sendError?: string
+}
+
+export type AccountSession =
+  | { status: 'signed_out' | 'loading' | 'error' }
+  | { status: 'authenticated'; account: Account }

@@ -21,7 +21,9 @@ export type Profile = {
   id: string
   fullName: string
   email: string
+  emailVerified: boolean
   mobile: string
+  mobileVerified: boolean
   roles: ProfileRole[]
   verified: boolean
   photoUrl: string | null

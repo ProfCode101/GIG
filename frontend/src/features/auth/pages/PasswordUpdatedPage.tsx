@@ -9,11 +9,11 @@ export function PasswordUpdatedPage() {
     <AuthFrame
       icon={<ResultBadge icon="check" tone="success" />}
       title="Password updated"
-      description="Your password has been changed. For your safety, we’ve signed you out on all other devices. Log in with your new password to continue."
+      description="Your password has been changed and you’ve been signed out on every device. Sign in with your new password to continue."
     >
       <Link to={resetPaths.login} className={`mt-6 ${authButton}`}>
-        <AuthIcon name="arrowUpRight" />
-        Back to login
+        <AuthIcon name="lock" />
+        Sign in with new password
       </Link>
     </AuthFrame>
   )

@@ -1,11 +1,11 @@
 import { useState } from 'react'
 import type { FormEvent } from 'react'
 import { Link, useNavigate } from 'react-router'
-import { registerAccount, sendPhoneOtp } from '../api'
+import { registerAccount, sendEmailVerificationCode } from '../api'
 import { AuthFrame, authButton, authTextLink } from '../components/AuthFrame'
 import { AuthIcon } from '../components/AuthIcon'
 import { TextField } from '../../../shared/components/TextField'
-import type { UserRole } from '../types'
+import type { EmailVerificationRouteState, UserRole } from '../types'
 
 export function RegisterPage() {
   const navigate = useNavigate()
@@ -30,15 +30,18 @@ export function RegisterPage() {
         password,
         role,
       })
-      let sendError = ''
-      try {
-        await sendPhoneOtp(account.phone ?? phone.trim())
-      } catch (requestError) {
-        sendError = requestError instanceof Error ? requestError.message : 'Unable to send a verification code.'
+      const accountEmail = account.email ?? email.trim()
+      const result = await sendEmailVerificationCode(accountEmail)
+      const wait = result.status === 'sent'
+        ? result.resendAfterSeconds
+        : result.status === 'rate_limited' ? result.retryAfterSeconds : null
+      const state: EmailVerificationRouteState = {
+        email: accountEmail,
+        codeSent: result.status === 'sent',
+        resendAvailableAt: wait ? Date.now() + wait * 1000 : undefined,
+        sendError: result.status === 'sent' ? undefined : result.message,
       }
-      navigate('/auth/verify-phone', {
-        state: { phone: account.phone ?? phone.trim(), codeSent: !sendError, sendError },
-      })
+      navigate('/auth/verify-email', { state })
     } catch (requestError) {
       setError(requestError instanceof Error ? requestError.message : 'Unable to create your account. Please try again.')
     } finally {

@@ -91,6 +91,7 @@ def test_view_profile(pg_client, make_user):
     assert body["roles"] == ["client", "worker"]
     assert body["area_id"] is None and body["skill_ids"] == [] and body["bio"] == ""
     assert body["photo_url"] is None
+    assert body["email_verified"] is True and body["mobile_verified"] is False
 
 
 def test_reference_data(pg_client):

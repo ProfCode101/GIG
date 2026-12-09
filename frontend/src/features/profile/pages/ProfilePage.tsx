@@ -1,4 +1,6 @@
-import { Link } from 'react-router'
+import { Link, useNavigate } from 'react-router'
+import { clearAccessToken } from '../../../shared/api/authToken'
+import { useAccountSession } from '../../auth'
 import { Button } from '../../../shared/components/Button'
 import { describeArea } from '../areas'
 import { ChangePasswordForm } from '../components/ChangePasswordForm'
@@ -9,6 +11,8 @@ import { SkillsForm } from '../components/SkillsForm'
 import { useProfileData } from '../hooks'
 
 export function ProfilePage() {
+  const navigate = useNavigate()
+  const { refreshAccount } = useAccountSession()
   const { state, retry, replaceProfile } = useProfileData()
 
   if (state.status === 'loading') {
@@ -60,7 +64,10 @@ export function ProfilePage() {
             title="Personal details"
             description="Your photo, name and area appear on your public profile."
           >
-            <PersonalDetailsForm profile={profile} divisions={divisions} onSaved={replaceProfile} />
+            <PersonalDetailsForm profile={profile} divisions={divisions} onSaved={(updated) => {
+              replaceProfile(updated)
+              if (updated.fullName !== profile.fullName) refreshAccount()
+            }} />
           </ProfileSection>
 
           {isWorker && (
@@ -73,8 +80,22 @@ export function ProfilePage() {
             </ProfileSection>
           )}
 
+          <ProfileSection
+            id="verification"
+            title="Verification"
+            description={profile.verified ? 'Your identity is verified.' : 'Complete identity verification to build trust on GIG.'}
+          >
+            <Link to="/verification" className="inline-flex min-h-12 items-center rounded-xl bg-[#2bad80] px-5 py-3 text-sm font-semibold text-[#032f26] hover:bg-[#239f76]">
+              {profile.verified ? 'View verification status' : 'Continue verification'}
+            </Link>
+          </ProfileSection>
+
           <ProfileSection id="password" title="Password" description="Changing your password signs you out everywhere else.">
             <ChangePasswordForm email={profile.email} />
+            <Button variant="secondary" className="mt-5" onClick={() => {
+              clearAccessToken()
+              navigate('/', { replace: true })
+            }}>Sign out</Button>
           </ProfileSection>
         </div>
       </div>

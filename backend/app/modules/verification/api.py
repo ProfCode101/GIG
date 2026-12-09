@@ -54,7 +54,11 @@ def analyze(
 ) -> AnalyzedCard:
     response.headers["Cache-Control"] = "no-store"
     with verification_errors():
-        scanned, portrait = service.analyze_card(read_image(image))
+        try:
+            scanned, portrait = service.analyze_card(read_image(image))
+        except (service.InvalidImage, service.InvalidDocument):
+            store.start(user.id, portrait=None)
+            raise
         submission_id = store.start(user.id, portrait)
     return AnalyzedCard(**scanned, submission_id=submission_id)
 
@@ -83,8 +87,9 @@ def liveliness(user: VerificationUser, data: LivelinessInput) -> LivelinessResul
 @router.get("/status", response_model=VerificationStatus)
 def verification_status(user: VerificationUser, response: Response) -> VerificationStatus:
     response.headers["Cache-Control"] = "no-store"
-    return VerificationStatus(**store.status(
+    return store.status(
         user.id,
         phone_verified=user.mobile_verified_at is not None,
+        email_verified=user.email_verified_at is not None,
         account_verified=user.verification_status == "verified",
-    ))
+    )
