@@ -1,6 +1,7 @@
 export { AuthPage } from './pages/AuthPage'
 export { RegisterPage } from './pages/RegisterPage'
-export { VerifyPhonePage } from './pages/VerifyPhonePage'
+export { VerifyEmailPage } from './pages/VerifyEmailPage'
+export { sendEmailVerificationCode, verifyEmailCode } from './api'
 export { PasswordResetRoutes } from './components/PasswordResetRoutes'
 export { ForgotPasswordPage } from './pages/ForgotPasswordPage'
 export { CheckInboxPage } from './pages/CheckInboxPage'

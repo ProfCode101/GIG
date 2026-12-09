@@ -3,10 +3,11 @@ import { clearAccessToken as clearStoredAccessToken, setAccessToken } from '../.
 import type {
   Account,
   LoginResponse,
-  MessageResponse,
   RegisterRequest,
   RequestResetResult,
   ResetPasswordResult,
+  SendCodeResult,
+  VerifyEmailResult,
   VerifyResetCodeResult,
 } from './types'
 
@@ -40,14 +41,6 @@ async function postJson<T>(path: string, payload: unknown): Promise<T> {
 
 export function registerAccount(payload: RegisterRequest): Promise<Account> {
   return postJson('/auth/register', payload)
-}
-
-export function sendPhoneOtp(phone: string): Promise<MessageResponse> {
-  return postJson('/auth/phone/send-otp', { phone })
-}
-
-export function verifyPhoneOtp(phone: string, code: string): Promise<Account> {
-  return postJson('/auth/phone/verify-otp', { phone, code })
 }
 
 export function login(email: string, password: string): Promise<LoginResponse> {
@@ -110,6 +103,32 @@ export async function resetPassword(resetToken: string, newPassword: string): Pr
   } catch (error) {
     if (error instanceof ApiError && error.status === 400) {
       return { status: 'invalid_token', message: error.message }
+    }
+    return { status: 'error', message: apiErrorMessage(error) }
+  }
+}
+
+export async function sendEmailVerificationCode(email: string): Promise<SendCodeResult> {
+  try {
+    const reply = await apiPost<OtpSentResponse>('/auth/email/send-otp', { email })
+    return { status: 'sent', expiresInSeconds: reply.expires_in, resendAfterSeconds: reply.resend_after }
+  } catch (error) {
+    if (error instanceof ApiError && error.status === 429) {
+      return { status: 'rate_limited', message: error.message, retryAfterSeconds: error.retryAfterSeconds ?? null }
+    }
+    return { status: 'error', message: apiErrorMessage(error) }
+  }
+}
+
+export async function verifyEmailCode(email: string, code: string): Promise<VerifyEmailResult> {
+  try {
+    const account = await apiPost<Account>('/auth/email/verify-otp', { email, code })
+    return { status: 'verified', account }
+  } catch (error) {
+    if (error instanceof ApiError) {
+      if (error.code === 'otp_expired') return { status: 'expired' }
+      if (error.code === 'otp_too_many_attempts') return { status: 'too_many_attempts' }
+      if (error.code === 'otp_invalid') return { status: 'invalid', attemptsLeft: error.attemptsLeft ?? null }
     }
     return { status: 'error', message: apiErrorMessage(error) }
   }

@@ -3,7 +3,7 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { useOutletContext } from 'react-router'
 import { captureStraightFace, getFaceBounds, getFacePose, hasMovedHead, isLookingStraight } from './faceMovement'
 import type { AnalyzedCard, FaceBounds, FaceCheckPhase, FacePose, NationalIdDraft } from './types'
-import { sendEmailVerificationCode, verifyEmailCode } from './api'
+import { sendEmailVerificationCode, verifyEmailCode } from '../auth'
 
 
 function wrongCodeMessage(attemptsLeft: number | null) {
