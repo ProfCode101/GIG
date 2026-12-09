@@ -72,7 +72,9 @@ export function CheckInboxPage() {
       })
       setCode('')
       setError('')
-      setNotice(`If ${reset.email} has a GIG account, a new code is on its way.`)
+      setNotice(`A new code is on its way to ${reset.email}.`)
+    } else if (result.status === 'not_found') {
+      navigate(resetPaths.notFound, { replace: true })
     } else {
       setNotice('')
       setError(result.message)
@@ -82,7 +84,7 @@ export function CheckInboxPage() {
   return (
     <AuthFrame
       title="Check your inbox"
-      description={<>If <strong className="font-semibold text-[#063830]">{reset.email}</strong> has a GIG account, we sent a 6-digit reset code to it.</>}
+      description={<>We sent a 6-digit reset code to <strong className="font-semibold text-[#063830]">{reset.email}</strong>.</>}
     >
       <form className="mt-6" onSubmit={handleSubmit}>
         <TextField
@@ -129,7 +131,7 @@ export function CheckInboxPage() {
           </Link>
         </p>
         <Link to={resetPaths.login} className={authTextLink}>
-          Back to login
+          Back to sign in
         </Link>
       </div>
     </AuthFrame>

@@ -43,9 +43,9 @@ export type PasswordResetFlow = {
   updateReset: (change: Partial<PasswordResetState>) => void
 }
 
-/** The backend answers the same way whether or not the email has an account. */
 export type RequestResetResult =
   | { status: 'sent'; expiresInSeconds: number; resendAfterSeconds: number }
+  | { status: 'not_found' }
   | { status: 'rate_limited'; message: string }
   | { status: 'error'; message: string }
 

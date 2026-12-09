@@ -212,7 +212,7 @@ def test_per_ip_limit_applies_to_every_email(pg_client, pg_db, outbox, new_user)
     pg_db.commit()
 
     assert _send(pg_client, new_user.email).status_code == 200
-    assert _forgot(pg_client, "someone@example.com").status_code == 200
+    assert _forgot(pg_client, "someone@example.com").status_code == 404  # still counts toward the limit
 
     for response in (_send(pg_client, "other@example.com"), _forgot(pg_client, new_user.email)):
         assert response.status_code == 429
@@ -278,16 +278,29 @@ def test_full_email_reset_flow(pg_client, pg_db, outbox, active_user):
     assert open_codes == 0
 
 
-def test_forgot_gives_identical_reply_whether_or_not_the_email_exists(pg_client, outbox, active_user, new_user):
-    replies = [
-        _forgot(pg_client, active_user.email),
-        _forgot(pg_client, "no-such-account@example.com"),
-        _forgot(pg_client, new_user.email),  # exists but not active
-        _forgot(pg_client, active_user.email),  # cooldown
-    ]
-    assert {r.status_code for r in replies} == {200}
-    assert all(r.json() == replies[0].json() for r in replies)
-    assert all(r.headers.get("content-length") == replies[0].headers.get("content-length") for r in replies)
+def test_forgot_says_when_no_account_uses_the_email(pg_client, pg_db, outbox):
+    response = _forgot(pg_client, "no-such-account@example.com")
+    assert response.status_code == 404
+    assert response.json() == {
+        "detail": "No GIG account is registered with this email",
+        "code": "account_not_found",
+    }
+    assert outbox == []
+    assert pg_db.scalar(select(func.count()).select_from(EmailOtp).where(EmailOtp.email == "no-such-account@example.com")) == 0
+
+
+def test_forgot_treats_deleted_accounts_as_not_registered(pg_client, make_user, outbox):
+    deleted = make_user(status="deactivated", deleted_at=datetime.now(timezone.utc))
+    assert _forgot(pg_client, deleted.email).status_code == 404
+    assert outbox == []
+
+
+def test_forgot_sends_nothing_to_registered_accounts_that_cannot_reset(pg_client, outbox, active_user, new_user):
+    first = _forgot(pg_client, active_user.email)
+    not_active = _forgot(pg_client, new_user.email)  # registered, not activated yet
+    cooldown = _forgot(pg_client, active_user.email)  # within 60 s
+    assert first.status_code == not_active.status_code == cooldown.status_code == 200
+    assert first.json() == not_active.json() == cooldown.json()
     assert [mail["to"] for mail in outbox] == [active_user.email]
 
 
