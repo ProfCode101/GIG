@@ -14,7 +14,7 @@ import {
 } from '../../shared/api/authToken'
 import { ApiError, apiPost, errorMessage as apiErrorMessage } from '../../shared/api/apiClient'
 
-const API_BASE_URL = import.meta.env.VITE_API_BASE_URL?.replace(/\/$/, '') ?? '/api'
+const API_BASE_URL = import.meta.env.VITE_API_URL?.replace(/\/$/, '') ?? '/api'
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null
