@@ -1,6 +1,18 @@
 import { Link, Navigate, Route, Routes } from 'react-router'
-import { AuthPage } from '../features/auth'
+import {
+  AuthPage,
+  CheckInboxPage,
+  ForgotPasswordPage,
+  PasswordResetRoutes,
+  PasswordUpdatedPage,
+  RegisterPage,
+  ResetCodeExpiredPage,
+  SetNewPasswordPage,
+  TooManyAttemptsPage,
+  VerifyPhonePage,
+} from '../features/auth'
 import { HomePage } from '../features/home'
+import { ProfilePage } from '../features/profile'
 import { TasksPage } from '../features/tasks'
 import {
   EmailVerificationPage,
@@ -15,10 +27,25 @@ import { MainLayout } from '../shared/components/MainLayout'
 export function AppRoutes() {
   return (
     <Routes>
-      <Route element={<MainLayout />}>
+      <Route element={<MainLayout fullWidth />}>
         <Route index element={<HomePage />} />
-        <Route path="auth" element={<AuthPage />} />
+      </Route>
+      <Route element={<MainLayout />}>
+        <Route path="auth">
+          <Route index element={<AuthPage />} />
+          <Route path="register" element={<RegisterPage />} />
+          <Route path="verify-phone" element={<VerifyPhonePage />} />
+          <Route path="forgot-password" element={<PasswordResetRoutes />}>
+            <Route index element={<ForgotPasswordPage />} />
+            <Route path="verify" element={<CheckInboxPage />} />
+            <Route path="new-password" element={<SetNewPasswordPage />} />
+            <Route path="done" element={<PasswordUpdatedPage />} />
+            <Route path="expired" element={<ResetCodeExpiredPage />} />
+            <Route path="too-many-attempts" element={<TooManyAttemptsPage />} />
+          </Route>
+        </Route>
         <Route path="tasks" element={<TasksPage />} />
+        <Route path="profile" element={<ProfilePage />} />
         <Route path="verification">
           <Route index element={<EmailVerificationPage />} />
           <Route element={<NationalIdRoutes />}>

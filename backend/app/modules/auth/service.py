@@ -1,6 +1,7 @@
-"""Auth logic: signup, phone verification (OTP), login and password reset."""
+"""Auth logic: signup, phone/email verification (OTP), login and password reset."""
 
 import hmac
+import logging
 import secrets
 from datetime import datetime, timedelta, timezone
 from ipaddress import ip_address
@@ -8,6 +9,7 @@ from math import ceil
 
 from sqlalchemy import func, select, text, update
 from sqlalchemy.exc import IntegrityError
+from fastapi import BackgroundTasks
 from sqlalchemy.orm import Session
 
 from app.core.config import settings
@@ -20,23 +22,42 @@ from app.core.security import (
     hash_reset_token,
     verify_password,
 )
+from app.integrations.email_client import (
+    EmailConfigError,
+    check_email_config,
+    send_notice_email,
+    send_otp_email,
+)
 from app.integrations.sms_client import send_sms
-from app.modules.auth.models import AuthAttempt, PasswordResetToken, PhoneOtp
-from app.modules.auth.schemas import AccountOut, LoginOut, RegisterRequest, ResetTokenOut
+from app.modules.auth.models import AuthAttempt, EmailOtp, PasswordResetToken, PhoneOtp
+from app.modules.auth.schemas import AccountOut, LoginOut, OtpSentOut, RegisterRequest, ResetTokenOut, TokenOut
 from app.modules.profiles.models import ClientProfile, GigWorkerProfile
 from app.modules.users.models import User
 
+logger = logging.getLogger("uvicorn.error")
+
 OTP_PURPOSE = "verify_phone"
 RESET_OTP_PURPOSE = "password_reset"
+EMAIL_VERIFY_PURPOSE = "verify_email"
+EMAIL_RESET_PURPOSE = "reset_password"
 
 # Used when an email does not exist, so a wrong email takes as long to answer as a wrong password.
 _DUMMY_HASH = hash_password("not-a-real-password")
 
 
 class AuthError(Exception):
-    """Base class for auth problems. Each child says which HTTP status it means."""
+    """Base class for auth problems. Each child says which HTTP status it means.
+
+    error_code (optional) is a stable name the frontend can switch on; keyword arguments
+    given when raising (e.g. attempts_left=3) are added to the JSON reply.
+    """
 
     status_code = 400
+    error_code: str | None = None
+
+    def __init__(self, message: str = "", **extra):
+        super().__init__(message)
+        self.extra = extra
 
 
 class AuthUnavailable(AuthError):
@@ -87,6 +108,40 @@ class InvalidResetToken(AuthError):
     status_code = 400
 
 
+class EmailOtpInvalid(InvalidOtp):
+    error_code = "otp_invalid"
+
+
+class EmailOtpExpired(InvalidOtp):
+    error_code = "otp_expired"
+
+
+class EmailOtpLocked(OtpTooManyAttempts):
+    error_code = "otp_too_many_attempts"
+
+
+class OtpRequestLimit(AuthError):
+    """Too many code requests from one network. Says nothing about whether the email exists."""
+
+    status_code = 429
+    error_code = "rate_limited"
+
+
+class WrongCurrentPassword(AuthError):
+    status_code = 400
+    error_code = "wrong_current_password"
+
+
+class SamePassword(AuthError):
+    status_code = 400
+    error_code = "same_password"
+
+
+class EmailUnavailable(AuthError):
+    status_code = 503
+    error_code = "email_unavailable"
+
+
 # ---------- small helpers ----------
 
 
@@ -130,6 +185,7 @@ def _to_account(user: User, roles: list[str]) -> AccountOut:
         phone=user.mobile_e164,
         status=user.status,
         phone_verified_at=user.mobile_verified_at,
+        email_verified_at=user.email_verified_at,
         roles=roles,
     )
 
@@ -416,8 +472,10 @@ def verify_reset_otp(db: Session, phone: str, code: str, client_ip: str | None) 
     return ResetTokenOut(reset_token=token, expires_in=ttl)
 
 
-def reset_password(db: Session, token: str, new_password: str) -> None:
-    """Step 3. Use a reset token to set a new password."""
+def reset_password(
+    db: Session, token: str, new_password: str, background: BackgroundTasks | None = None
+) -> None:
+    """Step 3. Use a reset token (from the SMS or the email flow) to set a new password."""
     _require_auth_config()
     reset = db.scalar(
         select(PasswordResetToken)
@@ -434,7 +492,8 @@ def reset_password(db: Session, token: str, new_password: str) -> None:
         raise InvalidResetToken("This reset request is invalid or has expired. Please start again")
 
     user = db.scalar(select(User).where(User.id == reset.user_id).with_for_update())
-    if not _can_reset(user):
+    allowed = _can_reset_by_email(user) if reset.channel == "email" else _can_reset(user)
+    if not allowed:
         reset.invalidated_at = now
         db.commit()
         raise InvalidResetToken("This reset request is invalid or has expired. Please start again")
@@ -446,12 +505,314 @@ def reset_password(db: Session, token: str, new_password: str) -> None:
     user.failed_login_attempts = 0
     user.locked_until = None
     reset.used_at = now
+
+    if reset.channel == "email":
+        # The emailed code proved the user owns this address
+        if user.email_verified_at is None:
+            user.email_verified_at = now
+        # No reset code for this email stays usable after the password changes
+        _close_open_email_otps(db, user.email, EMAIL_RESET_PURPOSE)
+        db.commit()
+        if background is not None:
+            background.add_task(
+                send_notice_email,
+                user.email,
+                "Your GIG password was changed",
+                "Your GIG password was just changed. If this was not you, contact support right away.",
+            )
+        return
+
     db.commit()
 
     send_sms(
         user.mobile_e164,
         "Your password was changed. If this was not you, contact support right away.",
     )
+
+
+# ---------- email OTP (email verification and password reset by email) ----------
+#
+# Rules: 6-digit codes from `secrets`, stored only as an HMAC, 10 minutes to live, single use,
+# 5 wrong tries per code, 60 s between sends and 5 sends per email per day (both silent, so
+# the reply never reveals whether an email is registered), and 20 requests per IP per hour
+# (this one answers 429, which is the same for every email).
+
+
+def _require_email() -> None:
+    try:
+        check_email_config()
+    except EmailConfigError as exc:
+        logger.error("%s", exc)
+        raise EmailUnavailable("Email is temporarily unavailable. Please try again later") from exc
+
+
+def _otp_sent(db: Session, message: str) -> OtpSentOut:
+    """The reply for every code request, whether or not anything was sent."""
+    return OtpSentOut(
+        message=message,
+        expires_in=_setting(db, "email_otp_ttl_seconds"),
+        resend_after=_setting(db, "otp_resend_cooldown_seconds"),
+    )
+
+
+def _log_email_request(db: Session, kind: str, email: str, user_id, ip, reason: str | None) -> None:
+    db.add(
+        AuthAttempt(
+            kind=kind,
+            identifier_hmac=hash_identifier(email),  # the email itself is never stored here
+            user_id=user_id,
+            ip=ip,
+            success=reason is None,
+            failure_reason=reason,
+        )
+    )
+
+
+def _check_ip_send_limit(db: Session, kind: str, email: str, ip, now) -> None:
+    """Refuse a network that asked for too many email codes in the last hour."""
+    recent = db.scalar(
+        select(func.count())
+        .select_from(AuthAttempt)
+        .where(
+            AuthAttempt.kind.in_(("otp_send", "reset_request")),
+            AuthAttempt.ip == ip,
+            AuthAttempt.created_at > now - timedelta(hours=1),
+        )
+    )
+    if recent >= _setting(db, "email_otp_ip_sends_per_hour"):
+        _log_email_request(db, kind, email, None, ip, "rate_limited")
+        db.commit()
+        raise OtpRequestLimit(
+            "Too many code requests from your network. Please try again later",
+            retry_after=3600,
+        )
+
+
+def _close_open_email_otps(db: Session, email: str, purpose: str) -> None:
+    db.execute(
+        update(EmailOtp)
+        .where(
+            EmailOtp.email == email,
+            EmailOtp.purpose == purpose,
+            EmailOtp.consumed_at.is_(None),
+            EmailOtp.superseded_at.is_(None),
+        )
+        .values(superseded_at=func.now())
+    )
+
+
+def _issue_email_otp(db: Session, user: User, email: str, purpose: str, ip, now) -> str | None:
+    """Create a code and return it (only its hash is saved), or None if this email must wait.
+
+    Does not commit: the caller commits, then sends the code.
+    """
+    cooldown = _setting(db, "otp_resend_cooldown_seconds")
+    per_day = _setting(db, "otp_max_sends_per_day")
+
+    last_sent = db.scalar(
+        select(func.max(EmailOtp.created_at)).where(EmailOtp.email == email, EmailOtp.purpose == purpose)
+    )
+    if last_sent is not None and now - last_sent < timedelta(seconds=cooldown):
+        return None
+
+    sent_today = db.scalar(
+        select(func.count())
+        .select_from(EmailOtp)
+        .where(
+            EmailOtp.email == email,
+            EmailOtp.purpose == purpose,
+            EmailOtp.created_at > now - timedelta(hours=24),
+        )
+    )
+    if sent_today >= per_day:
+        return None
+
+    _close_open_email_otps(db, email, purpose)  # a new code replaces the old one
+
+    code = f"{secrets.randbelow(1_000_000):06d}"
+    db.add(
+        EmailOtp(
+            user_id=user.id,
+            email=email,
+            purpose=purpose,
+            # The purpose is part of the hash, so a verification code can never reset a password
+            code_hash=hash_otp_code(email, purpose, code),
+            expires_at=now + timedelta(seconds=_setting(db, "email_otp_ttl_seconds")),
+            max_attempts=_setting(db, "otp_max_attempts"),
+            request_ip=ip,
+        )
+    )
+    return code
+
+
+def _consume_email_otp(db: Session, email: str, purpose: str, code: str) -> EmailOtp:
+    """Check a code. If it is right, mark it used (not yet committed) and return it.
+
+    Wrong and expired codes are saved before the error is raised.
+    """
+    otp = db.scalar(
+        select(EmailOtp)
+        .where(
+            EmailOtp.email == email,
+            EmailOtp.purpose == purpose,
+            EmailOtp.consumed_at.is_(None),
+            EmailOtp.superseded_at.is_(None),
+        )
+        .with_for_update()
+    )
+    if otp is None:
+        raise EmailOtpInvalid("Invalid or expired code")
+
+    now = db.scalar(select(func.now()))
+
+    if otp.expires_at <= now:
+        otp.superseded_at = now
+        db.commit()
+        raise EmailOtpExpired("This code has expired. Please request a new one")
+
+    if otp.attempts >= otp.max_attempts:
+        raise EmailOtpLocked("Too many wrong codes. Please request a new code", attempts_left=0)
+
+    expected = hash_otp_code(email, purpose, code)
+    if not hmac.compare_digest(expected, bytes(otp.code_hash)):
+        otp.attempts += 1
+        db.commit()  # save the wrong attempt before answering
+        left = otp.max_attempts - otp.attempts
+        if left <= 0:
+            raise EmailOtpLocked("Too many wrong codes. Please request a new code", attempts_left=0)
+        raise EmailOtpInvalid("That code is incorrect", attempts_left=left)
+
+    otp.consumed_at = now
+    return otp
+
+
+def _send_email_code(
+    db: Session,
+    kind: str,
+    purpose: str,
+    email: str,
+    client_ip: str | None,
+    background: BackgroundTasks,
+    eligible,
+    message: str,
+) -> OtpSentOut:
+    """Shared body of both email code requests. Always returns the same reply."""
+    _require_auth_config()
+    _require_email()
+    ip = _to_ip(client_ip) or ip_address("0.0.0.0")
+    now = db.scalar(select(func.now()))
+    _check_ip_send_limit(db, kind, email, ip, now)
+
+    reply = _otp_sent(db, message)
+    user = db.scalar(select(User).where(User.email == email, User.deleted_at.is_(None)).with_for_update())
+
+    if not eligible(user):
+        _log_email_request(db, kind, email, user.id if user else None, ip, "bad_credentials")
+        db.commit()
+        return reply
+
+    code = _issue_email_otp(db, user, email, purpose, ip, now)
+    if code is None:
+        _log_email_request(db, kind, email, user.id, ip, "rate_limited")
+        db.commit()
+        return reply
+
+    _log_email_request(db, kind, email, user.id, ip, None)
+    db.commit()  # save first, then send, so the code exists by the time it arrives
+
+    background.add_task(send_otp_email, email, code, purpose, reply.expires_in // 60)
+    return reply
+
+
+def _can_verify_email(user: User | None) -> bool:
+    return (
+        user is not None
+        and user.deleted_at is None
+        and user.email_verified_at is None
+        and user.status in ("pending_verification", "active")
+    )
+
+
+def _can_reset_by_email(user: User | None) -> bool:
+    """Only live, active accounts with an email can reset by email."""
+    return user is not None and user.deleted_at is None and user.status == "active" and user.email is not None
+
+
+def send_email_verification_otp(
+    db: Session, email: str, client_ip: str | None, background: BackgroundTasks
+) -> OtpSentOut:
+    """Email a 6-digit code to an account whose email is not verified yet."""
+    return _send_email_code(
+        db, "otp_send", EMAIL_VERIFY_PURPOSE, email, client_ip, background, _can_verify_email,
+        "If this email belongs to an unverified account, a code has been sent.",
+    )
+
+
+def verify_email_otp(db: Session, email: str, code: str) -> AccountOut:
+    """Check the code. If it is right, mark the email verified and activate the account."""
+    _require_auth_config()
+    otp = _consume_email_otp(db, email, EMAIL_VERIFY_PURPOSE, code)
+
+    user = db.scalar(select(User).where(User.id == otp.user_id).with_for_update())
+    if user is None or user.deleted_at is not None or user.email != email:
+        db.commit()  # keep the code used up
+        raise EmailOtpInvalid("Invalid or expired code")
+
+    user.email_verified_at = otp.consumed_at
+    if user.status == "pending_verification":
+        user.status = "active"
+    db.commit()
+
+    return _to_account(user, _get_roles(db, user.id))
+
+
+def request_email_password_reset(
+    db: Session, email: str, client_ip: str | None, background: BackgroundTasks
+) -> OtpSentOut:
+    """Step 1 (email). Never reveals whether the email has an account."""
+    return _send_email_code(
+        db, "reset_request", EMAIL_RESET_PURPOSE, email, client_ip, background, _can_reset_by_email,
+        "If this email belongs to an account, a reset code has been sent.",
+    )
+
+
+def verify_email_reset_otp(db: Session, email: str, code: str, client_ip: str | None) -> ResetTokenOut:
+    """Step 2 (email). Exchange a correct reset code for a single-use reset token."""
+    _require_auth_config()
+    otp = _consume_email_otp(db, email, EMAIL_RESET_PURPOSE, code)
+
+    user = db.scalar(select(User).where(User.id == otp.user_id).with_for_update())
+    if not _can_reset_by_email(user) or user.email != email:
+        db.commit()  # keep the code used up
+        raise EmailOtpInvalid("Invalid or expired code")
+
+    now = otp.consumed_at
+    ttl = _setting(db, "email_reset_token_ttl_seconds")
+
+    db.execute(
+        update(PasswordResetToken)
+        .where(
+            PasswordResetToken.user_id == user.id,
+            PasswordResetToken.used_at.is_(None),
+            PasswordResetToken.invalidated_at.is_(None),
+        )
+        .values(invalidated_at=now)
+    )
+    db.flush()
+
+    token = secrets.token_urlsafe(32)
+    db.add(
+        PasswordResetToken(
+            user_id=user.id,
+            token_hash=hash_reset_token(token),
+            channel="email",
+            expires_at=now + timedelta(seconds=ttl),
+            requester_ip=_to_ip(client_ip),
+        )
+    )
+    db.commit()
+
+    return ResetTokenOut(reset_token=token, expires_in=ttl)
 
 
 # ---------- login ----------
@@ -525,7 +886,7 @@ def login(db: Session, email: str, password: str, client_ip: str | None) -> Logi
         _log_login_attempt(db, email, user.id, ip, False, "blocked_status")
         db.commit()
         if user.status == "pending_verification":
-            raise AccountNotActive("Please verify your phone number first")
+            raise AccountNotActive("Please verify your email address first")
         raise AccountNotActive("This account is not available")
 
     # Success
@@ -539,4 +900,58 @@ def login(db: Session, email: str, password: str, client_ip: str | None) -> Logi
         access_token=create_access_token(user.id),
         expires_in=settings.ACCESS_TOKEN_EXPIRE_MINUTES * 60,
         account=get_account(db, user),
+    )
+
+
+# ---------- change password (signed in) ----------
+
+
+def change_password(
+    db: Session, user: User, current_password: str, new_password: str, background: BackgroundTasks
+) -> TokenOut:
+    """Check the current password, set the new one and sign out every other login.
+
+    Wrong current passwords count toward the same lockout as wrong logins, so a stolen
+    session cannot be used to guess the password.
+    """
+    _require_auth_config()
+    user = db.scalar(select(User).where(User.id == user.id).with_for_update())
+    now = db.scalar(select(func.now()))
+
+    if user.locked_until is not None and user.locked_until > now:
+        minutes = ceil((user.locked_until - now).total_seconds() / 60)
+        raise AccountLocked(f"Too many wrong passwords. Please try again in {minutes} minutes")
+
+    if user.password_hash is None or not verify_password(current_password, user.password_hash):
+        user.failed_login_attempts += 1
+        if user.failed_login_attempts >= _setting(db, "login_max_failures"):
+            user.locked_until = now + timedelta(seconds=_setting(db, "lockout_seconds"))
+            user.failed_login_attempts = 0
+            db.commit()
+            raise AccountLocked("Too many wrong passwords. Please try again later")
+        db.commit()  # save the wrong attempt before answering
+        raise WrongCurrentPassword("That’s not your current password")
+
+    if verify_password(new_password, user.password_hash):
+        raise SamePassword("Choose a password you’re not using now")
+
+    user.password_hash = hash_password(new_password)
+    # Tokens issued before this moment stop working (see auth/dependencies.py). Python's clock is
+    # used so the new token below, made right after, is never older than this.
+    user.password_updated_at = datetime.now(timezone.utc)
+    user.failed_login_attempts = 0
+    db.commit()
+
+    if user.email:
+        background.add_task(
+            send_notice_email,
+            user.email,
+            "Your GIG password was changed",
+            "Your GIG password was just changed. If this was not you, reset it right away "
+            "using “Forgot password” and contact support.",
+        )
+
+    return TokenOut(
+        access_token=create_access_token(user.id),
+        expires_in=settings.ACCESS_TOKEN_EXPIRE_MINUTES * 60,
     )
