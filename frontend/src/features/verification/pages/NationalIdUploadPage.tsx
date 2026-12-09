@@ -1,5 +1,6 @@
 import type { FormEvent } from 'react'
 import { Link, useNavigate } from 'react-router'
+import { ApiError } from '../../../shared/api/apiClient'
 import { analyzeNationalId } from '../api'
 import { IdFileInput } from '../components/IdFileInput'
 import { VerificationFrame, verificationButton } from '../components/VerificationFrame'
@@ -16,10 +17,18 @@ export function NationalIdUploadPage() {
     if (!image) return
 
     void run(async (signal) => {
-      const result = await analyzeNationalId(image, signal)
-      if (signal.aborted) return
-      setCard(result)
-      navigate('/verification/national-id/review')
+      try {
+        const result = await analyzeNationalId(image, signal)
+        if (signal.aborted) return
+        setCard(result)
+        navigate('/verification/national-id/review')
+      } catch (cause) {
+        if (!signal.aborted && cause instanceof ApiError && cause.status === 422) {
+          navigate('/verification/status')
+          return
+        }
+        throw cause
+      }
     })
   }
 

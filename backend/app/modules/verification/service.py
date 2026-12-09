@@ -9,7 +9,7 @@ from tempfile import TemporaryDirectory
 from threading import Lock, Timer
 from uuid import UUID, uuid4
 
-from app.modules.verification.schema import FaceComparison
+from app.modules.verification.schema import FaceComparison, NidStatus, VerificationFailure, VerificationStatus
 
 MAX_IMAGE_BYTES = 5 * 1024 * 1024
 FACE_THRESHOLD = 0.363
@@ -57,6 +57,7 @@ class SubmissionConflict(RuntimeError):
 class Submission:
     id: UUID
     expires_at: datetime
+    nid_status: NidStatus
     face_matched: bool | None = None
     liveliness_passed: bool | None = None
     face_revision: int = 0
@@ -93,18 +94,21 @@ class VerificationStore:
             raise SubmissionMissing("Verification submission is missing or expired")
         return attempt
 
-    def start(self, user_id: UUID, portrait: bytes) -> UUID:
+    def start(self, user_id: UUID, portrait: bytes | None) -> UUID:
         with self._lock:
             now = datetime.now(timezone.utc)
             self._expire(now)
-            attempt = Submission(uuid4(), now + ATTEMPT_TTL)
+            attempt = Submission(uuid4(), now + ATTEMPT_TTL, "invalid" if portrait is None else "ocr_only")
             image = self._portrait(user_id)
-            staging = image.with_suffix(".partial")
-            try:
-                staging.write_bytes(portrait)
-                staging.replace(image)
-            finally:
-                staging.unlink(missing_ok=True)
+            if portrait is None:
+                image.unlink(missing_ok=True)
+            else:
+                staging = image.with_suffix(".partial")
+                try:
+                    staging.write_bytes(portrait)
+                    staging.replace(image)
+                finally:
+                    staging.unlink(missing_ok=True)
             previous = self._submissions.get(user_id)
             if previous and previous.timer:
                 previous.timer.cancel()
@@ -142,24 +146,40 @@ class VerificationStore:
                 raise SubmissionConflict("A successful face check is required first")
             attempt.liveliness_passed = passed
 
-    def status(self, user_id: UUID, *, phone_verified: bool, account_verified: bool) -> dict:
+    def status(
+        self, user_id: UUID, *, phone_verified: bool, email_verified: bool, account_verified: bool
+    ) -> VerificationStatus:
         with self._lock:
             self._expire(datetime.now(timezone.utc))
             attempt = self._submissions.get(user_id)
             demo_verified = bool(
                 phone_verified and attempt and attempt.face_matched and attempt.liveliness_passed
             )
-            if demo_verified or account_verified:
+            succeeded = account_verified or demo_verified
+            if succeeded:
                 self._portrait(user_id).unlink(missing_ok=True)
-            return {
-                "submission_id": attempt.id if attempt else None,
-                "phone_verified": phone_verified,
-                "nid_status": "ocr_only" if attempt else "not_submitted",
-                "face_matched": attempt.face_matched if attempt else None,
-                "liveliness_passed": attempt.liveliness_passed if attempt else None,
-                "demo_verified": demo_verified,
-                "account_verified": account_verified,
-            }
+
+            reasons: list[VerificationFailure] = []
+            if attempt and not succeeded:
+                if attempt.nid_status == "invalid":
+                    reasons.append("invalid_nid")
+                if attempt.face_matched is False:
+                    reasons.append("face_mismatch")
+                if attempt.liveliness_passed is False:
+                    reasons.append("liveliness_failed")
+
+            return VerificationStatus(
+                submission_id=attempt.id if attempt else None,
+                phone_verified=phone_verified,
+                email_verified=email_verified,
+                nid_status=attempt.nid_status if attempt else "not_submitted",
+                face_matched=attempt.face_matched if attempt else None,
+                liveliness_passed=attempt.liveliness_passed if attempt else None,
+                demo_verified=demo_verified,
+                account_verified=account_verified,
+                status="succeeded" if succeeded else "failed" if reasons else "pending",
+                fail_reasons=reasons,
+            )
 
 
 def decode_image(payload: bytes):

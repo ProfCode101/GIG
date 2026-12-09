@@ -10,8 +10,9 @@ const prompts = [
 ] as const
 
 export function FaceCheckPage() {
-  const { card } = useNationalIdDraft()
-  if (!card) {
+  const { card, progress } = useNationalIdDraft()
+  const submissionId = progress?.status.submission_id
+  if (!submissionId) {
     return (
       <VerificationFrame step={3} title="One last friendly face check.">
         <p className="mt-3 text-sm text-[#526d65]">Analyze your national ID before starting a face check.</p>
@@ -20,10 +21,10 @@ export function FaceCheckPage() {
     )
   }
 
-  return <FaceCheck submissionId={card.submission_id} />
+  return <FaceCheck submissionId={submissionId} hasReview={Boolean(card)} />
 }
 
-function FaceCheck({ submissionId }: { submissionId: string }) {
+function FaceCheck({ submissionId, hasReview }: { submissionId: string; hasReview: boolean }) {
   const navigate = useNavigate()
   const { busy, error, run } = useVerificationRequest()
   const camera = useFaceCheckCamera()
@@ -106,13 +107,15 @@ function FaceCheck({ submissionId }: { submissionId: string }) {
           <p role="alert" className="text-red-700">{error}</p>
           <div className="mt-2 flex flex-wrap gap-4">
             <button type="button" disabled={!modelReady || busy} onClick={startCheck} className="underline">Retake face check</button>
-            <Link to="/verification/national-id" className="underline">Return to ID upload</Link>
+            <Link to="/verification/national-id?replace=1" className="underline">Replace national ID</Link>
             <Link to="/auth" className="underline">Sign in</Link>
           </div>
         </div>
       )}
       <div className="mt-8 text-center">
-        <Link to="/verification/national-id/review" className="text-sm font-semibold hover:underline">Back</Link>
+        <Link to={hasReview ? '/verification/national-id/review' : '/verification/national-id?replace=1'} className="text-sm font-semibold hover:underline">
+          {hasReview ? 'Back' : 'Replace national ID'}
+        </Link>
       </div>
       <p className="mt-8 text-xs text-[#526d65]">Live video stays on this device. Next sends one straight-on photo for comparison with your ID.</p>
     </VerificationFrame>

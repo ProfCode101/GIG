@@ -2,7 +2,7 @@ import { useRef, useState } from 'react'
 import type { ChangeEvent } from 'react'
 import { acceptedPhotoTypes, maxPhotoBytes } from '../api'
 import type { PhotoDraft } from '../types'
-import { Avatar } from './Avatar'
+import { Avatar } from '../../../shared/components/Avatar'
 
 type PhotoPickerProps = {
   name: string

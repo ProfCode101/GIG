@@ -10,8 +10,10 @@ import {
   ResetCodeExpiredPage,
   SetNewPasswordPage,
   TooManyAttemptsPage,
-  VerifyPhonePage,
+  VerifyEmailPage,
 } from '../features/auth'
+import { CreateTaskPage } from '../features/client'
+import { DashboardPage } from '../features/dashboard'
 import { HomePage } from '../features/home'
 import { ProfilePage } from '../features/profile'
 import { TasksPage } from '../features/tasks'
@@ -35,7 +37,8 @@ export function AppRoutes() {
         <Route path="auth">
           <Route index element={<AuthPage />} />
           <Route path="register" element={<RegisterPage />} />
-          <Route path="verify-phone" element={<VerifyPhonePage />} />
+          <Route path="verify-email" element={<VerifyEmailPage />} />
+          <Route path="verify-phone" element={<Navigate to="/auth/verify-email" replace />} />
           <Route path="forgot-password" element={<PasswordResetRoutes />}>
             <Route index element={<ForgotPasswordPage />} />
             <Route path="verify" element={<CheckInboxPage />} />
@@ -46,11 +49,13 @@ export function AppRoutes() {
             <Route path="not-found" element={<AccountNotFoundPage />} />
           </Route>
         </Route>
+        <Route path="client/tasks/new" element={<CreateTaskPage />} />
         <Route path="tasks" element={<TasksPage />} />
+        <Route path="dashboard" element={<DashboardPage />} />
         <Route path="profile" element={<ProfilePage />} />
         <Route path="verification">
-          <Route index element={<EmailVerificationPage />} />
           <Route element={<NationalIdRoutes />}>
+            <Route index element={<EmailVerificationPage />} />
             <Route path="national-id" element={<NationalIdUploadPage />} />
             <Route path="national-id/review" element={<NationalIdReviewPage />} />
             <Route path="face-check" element={<FaceCheckPage />} />

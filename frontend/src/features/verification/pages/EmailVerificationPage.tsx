@@ -3,10 +3,11 @@ import type { FormEvent } from 'react'
 import { Link } from 'react-router'
 import { VerificationCodeInput } from '../components/VerificationCodeInput'
 import { VerificationFrame, verificationButton } from '../components/VerificationFrame'
-import { useEmailVerification } from '../hooks'
+import { useEmailVerification, useNationalIdDraft } from '../hooks'
 
 export function EmailVerificationPage() {
-  const [email, setEmail] = useState('')
+  const { progress } = useNationalIdDraft()
+  const [email, setEmail] = useState(progress?.email ?? '')
   const { sentTo, code, secondsLeft, verified, error, sendError, busy, needsNewCode, sendCode, changeCode, verifyCode } =
     useEmailVerification()
   const resendIn = `${String(Math.floor(secondsLeft / 60)).padStart(2, '0')}:${String(secondsLeft % 60).padStart(2, '0')}`
@@ -24,7 +25,7 @@ export function EmailVerificationPage() {
   return (
     <VerificationFrame step={1} title={verified ? 'Email verified' : 'First, your email address.'}>
     {verified ? (
-      <p role="status" className="mt-3 text-sm text-[#526d65]">{sentTo} is verified. You can now log in and continue.</p>
+      <p role="status" className="mt-3 text-sm text-[#526d65]">{sentTo} is verified. {progress ? 'Continue to the next step.' : 'Sign in to continue.'}</p>
     ) : (
       <>
         <p className="mt-2 text-sm text-[#526d65]">
@@ -40,7 +41,7 @@ export function EmailVerificationPage() {
             placeholder="you@example.com"
             value={email}
             onChange={(event) => setEmail(event.target.value)}
-            readOnly={Boolean(sentTo)}
+            readOnly={Boolean(progress?.email || sentTo)}
             required
             className="mt-2 block h-[50px] w-full rounded-xl border border-[#d7e2de] px-3.5 text-sm placeholder:text-[#526d65] focus-visible:border-[#239f76] focus-visible:outline-1 focus-visible:outline-[#239f76]"
           />
@@ -92,10 +93,15 @@ export function EmailVerificationPage() {
       </>
     )}
     <div className="mt-8 text-center">
-      <Link to={verified ? "/verification/national-id" : "/"} className={verified ? verificationButton : "text-sm font-semibold hover:underline"}>
-        {verified ? 'Continue to national ID' : 'Finish later'}
+      <Link to={verified ? (progress ? "/verification/national-id" : "/auth") : "/"} className={verified ? verificationButton : "text-sm font-semibold hover:underline"}>
+        {verified ? (progress ? 'Continue verification' : 'Sign in') : 'Finish later'}
       </Link>
     </div>
+    {!progress && !verified && (
+      <p className="mt-4 text-center text-sm text-[#526d65]">
+        Already verified your email? <Link to="/auth" className="font-semibold underline">Sign in to resume verification</Link>
+      </p>
+    )}
     </VerificationFrame>
   )
 }

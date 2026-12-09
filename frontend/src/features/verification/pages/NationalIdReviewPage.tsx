@@ -52,7 +52,7 @@ export function NationalIdReviewPage() {
               <p className="mt-1 text-xs text-[#526d65]">Choose clearer images with all four corners visible.</p>
             </div>
             <Link
-              to={uploadPath}
+              to={`${uploadPath}?replace=1`}
               onClick={() => updateDraft({ front: null, back: null })}
               className="inline-flex items-center gap-2 rounded-xl border border-[#d7e2de] bg-white px-4 py-3 text-sm font-semibold hover:bg-[#e6f6f1]"
             >
@@ -68,7 +68,7 @@ export function NationalIdReviewPage() {
         <p className="mt-3 text-sm text-[#526d65]">Upload and analyze your national ID before reviewing the details.</p>
       )}
       <div className="mt-6 text-center">
-        <Link to={uploadPath} className="text-sm font-semibold hover:underline">Back to upload</Link>
+        <Link to={`${uploadPath}?replace=1`} className="text-sm font-semibold hover:underline">Back to upload</Link>
       </div>
     </VerificationFrame>
   )

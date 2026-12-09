@@ -1,5 +1,5 @@
 import type { Profile } from '../types'
-import { Avatar } from './Avatar'
+import { Avatar } from '../../../shared/components/Avatar'
 
 type ProfileSummaryCardProps = {
   profile: Profile
@@ -9,6 +9,7 @@ type ProfileSummaryCardProps = {
 const sections = [
   { href: '#personal-details', label: 'Personal details' },
   { href: '#skills', label: 'Skills', workerOnly: true },
+  { href: '#verification', label: 'Verification' },
   { href: '#password', label: 'Password' },
 ]
 

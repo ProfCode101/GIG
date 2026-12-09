@@ -12,7 +12,7 @@ export function FinalCta() {
           Post a gig for free, or get verified and start earning today.
         </p>
         <div className="mt-8 flex flex-wrap justify-center gap-3">
-          <Link className={primaryLink} to="/auth">
+          <Link className={primaryLink} to="/client/tasks/new">
             Post a gig
           </Link>
           <Link className={secondaryLink} to="/verification">

@@ -1,6 +1,6 @@
 import { ApiError, apiGet, apiPost, apiPostForm, errorMessage } from '../../shared/api/apiClient'
+import type { SendCodeResult } from '../auth/types';
 import type { AnalyzedCard, FaceCheckResult, VerificationStatusResponse } from './types'
-import type { SendCodeResult, VerifyEmailResult } from './types'
 
 type OtpSentResponse = { message: string; expires_in: number; resend_after: number }
 
@@ -32,9 +32,7 @@ export async function submitFaceCheck(
   return result
 }
 
-export function getVerificationStatus(signal?: AbortSignal): Promise<VerificationStatusResponse> {
-  return apiGet('/verification/status', signal)
-}
+
 
 export async function sendEmailVerificationCode(email: string): Promise<SendCodeResult> {
   try {
@@ -48,16 +46,6 @@ export async function sendEmailVerificationCode(email: string): Promise<SendCode
   }
 }
 
-export async function verifyEmailCode(email: string, code: string): Promise<VerifyEmailResult> {
-  try {
-    await apiPost('/auth/email/verify-otp', { email, code })
-    return { status: 'verified' }
-  } catch (error) {
-    if (error instanceof ApiError) {
-      if (error.code === 'otp_expired') return { status: 'expired' }
-      if (error.code === 'otp_too_many_attempts') return { status: 'too_many_attempts' }
-      if (error.code === 'otp_invalid') return { status: 'invalid', attemptsLeft: error.attemptsLeft ?? null }
-    }
-    return { status: 'error', message: errorMessage(error) }
-  }
+export function getVerificationStatus(signal?: AbortSignal) {
+  return apiGet<VerificationStatusResponse>('/verification/status', signal)
 }
