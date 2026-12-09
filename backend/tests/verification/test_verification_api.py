@@ -14,7 +14,9 @@ from app.modules.verification.schema import FaceComparison
 
 @pytest.fixture
 def demo(monkeypatch):
-    user = SimpleNamespace(id=uuid4(), mobile_verified_at=None, verification_status="not_submitted")
+    user = SimpleNamespace(
+        id=uuid4(), mobile_verified_at=None, email_verified_at=None, verification_status="not_submitted"
+    )
     store = service.VerificationStore()
     monkeypatch.setattr(api, "store", store)
     monkeypatch.setitem(app.dependency_overrides, api.verification_user, lambda: user)
@@ -66,12 +68,17 @@ def test_completed_demo_requires_phone_and_removes_portrait(demo):
     comparison = face(client, submission_id).json()
     assert comparison["matched"] and comparison["score"] == 1
     assert liveness(client, submission_id, comparison["face_revision"]).status_code == 200
-    assert not client.get("/verification/status").json()["demo_verified"]
+    pending = client.get("/verification/status").json()
+    assert not pending["demo_verified"]
+    assert pending["status"] == "pending"
+    assert pending["fail_reasons"] == []
     assert portrait.is_file()
 
     user.mobile_verified_at = datetime.now(timezone.utc)
     status = client.get("/verification/status").json()
     assert status["demo_verified"]
+    assert status["status"] == "succeeded"
+    assert status["fail_reasons"] == []
     assert status["nid_status"] == "ocr_only"
     assert not status["account_verified"]
     assert not portrait.exists()
@@ -86,7 +93,10 @@ def test_face_retake_invalidates_previous_liveness(demo):
     second = face(client, submission_id, b"different").json()
     assert not second["matched"]
     assert liveness(client, submission_id, first["face_revision"]).status_code == 409
-    assert client.get("/verification/status").json()["liveliness_passed"] is None
+    status = client.get("/verification/status").json()
+    assert status["liveliness_passed"] is None
+    assert status["status"] == "failed"
+    assert status["fail_reasons"] == ["face_mismatch"]
     assert face(client, uuid4()).status_code == 404
 
 
@@ -97,3 +107,49 @@ def test_new_card_invalidates_old_submission(demo):
     assert first != second
     assert face(client, first).status_code == 404
     assert face(client, second, b"second portrait").json()["matched"]
+
+
+def test_invalid_card_is_reported_and_clears_on_a_new_attempt(demo, monkeypatch):
+    client, user, store = demo
+    first = analyze(client)
+    user.email_verified_at = datetime.now(timezone.utc)
+
+    def invalid_card(_image):
+        raise service.InvalidDocument("NID number could not be found")
+
+    with monkeypatch.context() as patch:
+        patch.setattr(service, "analyze_card", invalid_card)
+        response = client.post("/verification/analyze", files={"image": ("bad.png", b"bad card")})
+        assert response.status_code == 422
+
+    failed = client.get("/verification/status").json()
+    assert failed["email_verified"] is True
+    assert failed["phone_verified"] is False
+    assert failed["status"] == "failed"
+    assert failed["nid_status"] == "invalid"
+    assert failed["fail_reasons"] == ["invalid_nid"]
+    assert not store._portrait(user.id).exists()
+    assert face(client, first).status_code == 404
+
+    new_submission = analyze(client)
+    fresh = client.get("/verification/status").json()
+    assert fresh["submission_id"] == new_submission
+    assert fresh["status"] == "pending"
+    assert fresh["fail_reasons"] == []
+
+
+def test_failed_liveliness_and_verified_account_outcomes(demo):
+    client, user, _ = demo
+    submission_id = analyze(client)
+    comparison = face(client, submission_id).json()
+    assert liveness(client, submission_id, comparison["face_revision"], passed=False).status_code == 200
+
+    failed = client.get("/verification/status").json()
+    assert failed["status"] == "failed"
+    assert failed["fail_reasons"] == ["liveliness_failed"]
+
+    user.verification_status = "verified"
+    succeeded = client.get("/verification/status").json()
+    assert succeeded["status"] == "succeeded"
+    assert succeeded["account_verified"] is True
+    assert succeeded["fail_reasons"] == []

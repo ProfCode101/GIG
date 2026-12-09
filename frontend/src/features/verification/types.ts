@@ -3,7 +3,9 @@ export type NationalIdDraft = {
   back: File | null
 }
 
-export type VerificationStatus = 'pending' | 'verified'
+export type VerificationStatus = 'pending' | 'failed' | 'succeeded'
+
+export type VerificationFailure = 'invalid_nid' | 'face_mismatch' | 'liveliness_failed'
 
 export type FaceCheckPhase = 'idle' | 'straight' | 'move' | 'complete'
 
@@ -37,9 +39,12 @@ export type FaceCheckResult = {
 export type VerificationStatusResponse = {
   submission_id: string | null
   phone_verified: boolean
-  nid_status: 'not_submitted' | 'ocr_only'
+  email_verified: boolean
+  nid_status: 'not_submitted' | 'ocr_only' | 'invalid'
   face_matched: boolean | null
   liveliness_passed: boolean | null
   demo_verified: boolean
   account_verified: boolean
+  status: VerificationStatus
+  fail_reasons: VerificationFailure[]
 }

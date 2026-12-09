@@ -55,9 +55,11 @@ export function clearAccessToken(): void {
   clearStoredAccessToken()
 }
 
-export async function getCurrentAccount(token: string): Promise<Account> {
+export async function getCurrentAccount(token: string, signal?: AbortSignal): Promise<Account> {
   const response = await fetch(`${API_BASE_URL}/auth/me`, {
     headers: { Authorization: `Bearer ${token}` },
+    signal,
+    cache: 'no-store',
   })
   const body: unknown = await response.json()
   if (!response.ok) throw new Error(errorMessage(body, response.status))

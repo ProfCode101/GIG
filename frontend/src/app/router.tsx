@@ -48,8 +48,8 @@ export function AppRoutes() {
         <Route path="tasks" element={<TasksPage />} />
         <Route path="profile" element={<ProfilePage />} />
         <Route path="verification">
-          <Route index element={<EmailVerificationPage />} />
           <Route element={<NationalIdRoutes />}>
+            <Route index element={<EmailVerificationPage />} />
             <Route path="national-id" element={<NationalIdUploadPage />} />
             <Route path="national-id/review" element={<NationalIdReviewPage />} />
             <Route path="face-check" element={<FaceCheckPage />} />

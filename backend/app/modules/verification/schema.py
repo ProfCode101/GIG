@@ -35,11 +35,19 @@ class LivelinessResult(BaseModel):
     passed: bool
 
 
+NidStatus = Literal["not_submitted", "ocr_only", "invalid"]
+VerificationOutcome = Literal["pending", "failed", "succeeded"]
+VerificationFailure = Literal["invalid_nid", "face_mismatch", "liveliness_failed"]
+
+
 class VerificationStatus(BaseModel):
     submission_id: UUID | None
     phone_verified: bool
-    nid_status: Literal["not_submitted", "ocr_only"]
+    email_verified: bool
+    nid_status: NidStatus
     face_matched: bool | None
     liveliness_passed: bool | None
     demo_verified: bool
     account_verified: bool
+    status: VerificationOutcome
+    fail_reasons: list[VerificationFailure]
