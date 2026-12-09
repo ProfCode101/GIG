@@ -36,6 +36,8 @@ if TYPE_CHECKING:
     from app.modules.proposals.models import Proposal
     from app.modules.users.models import User
 
+POISHA_PER_TAKA = 100
+
 BROWSABLE = "status = 'funded' AND deleted_at IS NULL"
 
 
@@ -166,6 +168,10 @@ class Job(Base):
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=text("now()"))
     updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=text("now()"))
     deleted_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+
+    @property
+    def budget_tk(self) -> int:
+        return self.budget_poisha // POISHA_PER_TAKA
 
     client: Mapped[ClientProfile] = relationship(foreign_keys=[client_user_id])
     category: Mapped[Category] = relationship(foreign_keys=[category_id])

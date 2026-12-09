@@ -2758,7 +2758,7 @@ INSERT INTO platform_settings (key, value_int, value_text, origin, description) 
  ('gateway_charge_bps',               200,     NULL, 'industry_default','2% placeholder: replace with the aggregator contract rate'),
  ('checkout_ttl_seconds',             1800,    NULL, 'industry_default','checkout session lifetime'),
  ('unpaid_job_expiry_seconds',        604800,  NULL, 'industry_default','unpaid posted jobs auto-cancel after 7 days'),
- ('budget_min_poisha',                20000,   NULL, 'industry_default','minimum budget ৳200'),
+ ('budget_min_poisha',                10000,   NULL, 'industry_default','minimum budget ৳100'),
  ('budget_max_poisha',                10000000,NULL, 'industry_default','maximum budget ৳1,00,000 per job'),
  ('month_seconds',                    2592000, NULL, 'industry_default','a delivery-time month = 30 days'),
  ('review_window_seconds',            1209600, NULL, 'industry_default','14-day double-blind review window (Upwork)'),
