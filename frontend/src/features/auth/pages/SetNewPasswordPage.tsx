@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import type { FormEvent } from 'react'
 import { Link, Navigate, useNavigate } from 'react-router'
+import { clearAccessToken } from '../../../shared/api/authToken'
 import { resetPassword } from '../api'
 import { AuthFrame, authButton, authTextLink } from '../components/AuthFrame'
 import { AuthIcon } from '../components/AuthIcon'
@@ -44,6 +45,8 @@ export function SetNewPasswordPage() {
       return
     }
 
+    // A reset signs out every session, so any token saved in this browser no longer works.
+    clearAccessToken()
     updateReset({ resetToken: null, codeExpiresAt: null, resendAvailableAt: null })
     navigate(resetPaths.done, { replace: true })
   }
@@ -98,7 +101,7 @@ export function SetNewPasswordPage() {
       </form>
 
       <Link to={resetPaths.login} className={`mt-6 inline-block ${authTextLink}`}>
-        Back to login
+        Back to sign in
       </Link>
     </AuthFrame>
   )

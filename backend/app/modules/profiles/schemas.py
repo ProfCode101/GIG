@@ -14,7 +14,9 @@ class ProfileOut(BaseModel):
     id: UUID
     full_name: str
     email: str | None
+    email_verified: bool
     mobile: str | None
+    mobile_verified: bool
     roles: list[str]
     verified: bool  # identity (national ID) verification
     photo_url: str | None  # photo upload is not implemented yet: always null

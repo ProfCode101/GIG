@@ -39,6 +39,8 @@ export function NewCodeRequired({ icon, title, reason }: NewCodeRequiredProps) {
         resetToken: null,
       })
       navigate(resetPaths.verify, { replace: true })
+    } else if (result.status === 'not_found') {
+      navigate(resetPaths.notFound, { replace: true })
     } else {
       setError(result.message)
     }
@@ -80,7 +82,7 @@ export function NewCodeRequired({ icon, title, reason }: NewCodeRequiredProps) {
       </div>
 
       <Link to={resetPaths.login} className={`mt-6 inline-block ${authTextLink}`}>
-        Back to login
+        Back to sign in
       </Link>
     </AuthFrame>
   )

@@ -1,5 +1,6 @@
 import { Link, Navigate, Route, Routes } from 'react-router'
 import {
+  AccountNotFoundPage,
   AuthPage,
   CheckInboxPage,
   ForgotPasswordPage,
@@ -43,6 +44,7 @@ export function AppRoutes() {
             <Route path="done" element={<PasswordUpdatedPage />} />
             <Route path="expired" element={<ResetCodeExpiredPage />} />
             <Route path="too-many-attempts" element={<TooManyAttemptsPage />} />
+            <Route path="not-found" element={<AccountNotFoundPage />} />
           </Route>
         </Route>
         <Route path="tasks" element={<TasksPage />} />

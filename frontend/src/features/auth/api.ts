@@ -77,6 +77,7 @@ export async function requestPasswordReset(email: string): Promise<RequestResetR
     const reply = await apiPost<OtpSentResponse>('/auth/password/email/forgot', { email })
     return { status: 'sent', expiresInSeconds: reply.expires_in, resendAfterSeconds: reply.resend_after }
   } catch (error) {
+    if (error instanceof ApiError && error.code === 'account_not_found') return { status: 'not_found' }
     if (error instanceof ApiError && error.status === 429) {
       return { status: 'rate_limited', message: error.message }
     }

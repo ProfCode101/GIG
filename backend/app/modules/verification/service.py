@@ -246,6 +246,20 @@ def _model_path(variable: str, filename: str) -> str:
     return str(path)
 
 
+# OpenCV models are loaded once per model path and reused. The nets are not safe
+# to run concurrently, so each one is used under its own lock.
+_models: dict[tuple[str, str], tuple[object, Lock]] = {}
+_models_lock = Lock()
+
+
+def _cached_model(kind: str, path: str, create):
+    key = (kind, path)
+    with _models_lock:
+        if key not in _models:
+            _models[key] = (create(), Lock())
+        return _models[key]
+
+
 def _one_face(image):
     import cv2
 
@@ -255,8 +269,12 @@ def _one_face(image):
     sampled = cv2.resize(image, None, fx=scale, fy=scale) if scale < 1 else image
 
     try:
-        detector = cv2.FaceDetectorYN.create(path, "", sampled.shape[1::-1], 0.6)
-        _, found = detector.detect(sampled)
+        detector, lock = _cached_model(
+            "yunet", path, lambda: cv2.FaceDetectorYN.create(path, "", sampled.shape[1::-1], 0.6)
+        )
+        with lock:
+            detector.setInputSize(sampled.shape[1::-1])
+            _, found = detector.detect(sampled)
     except cv2.error as exc:
         raise ProcessorUnavailable("YuNet detection failed") from exc
     if found is None or len(found) != 1:
@@ -352,10 +370,11 @@ def compare_faces(portrait: bytes, selfie: bytes) -> FaceComparison:
     source, target = decode_image(portrait), decode_image(selfie)
     source_face, target_face = _one_face(source), _one_face(target)
     try:
-        recognizer = cv2.FaceRecognizerSF.create(path, "")
-        source_feature = recognizer.feature(recognizer.alignCrop(source, source_face))
-        target_feature = recognizer.feature(recognizer.alignCrop(target, target_face))
-        score = float(recognizer.match(source_feature, target_feature, cv2.FaceRecognizerSF_FR_COSINE))
+        recognizer, lock = _cached_model("sface", path, lambda: cv2.FaceRecognizerSF.create(path, ""))
+        with lock:
+            source_feature = recognizer.feature(recognizer.alignCrop(source, source_face))
+            target_feature = recognizer.feature(recognizer.alignCrop(target, target_face))
+            score = float(recognizer.match(source_feature, target_feature, cv2.FaceRecognizerSF_FR_COSINE))
     except cv2.error as exc:
         raise ProcessorUnavailable("SFace comparison failed") from exc
     return FaceComparison(matched=score >= FACE_THRESHOLD, score=round(score, 4))

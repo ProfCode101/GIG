@@ -118,7 +118,7 @@ def verify_email_otp(data: EmailOtpVerify, db: Database):
 def forgot_password_by_email(
     data: EmailOtpRequest, request: Request, background: BackgroundTasks, db: Database
 ):
-    """Step 1 (email): send a reset code. Same answer whether or not the email has an account."""
+    """Step 1 (email): send a reset code. 404 (code "account_not_found") if no account uses this email."""
     return service.request_email_password_reset(db, data.email, _client_ip(request), background)
 
 
