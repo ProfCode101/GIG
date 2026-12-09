@@ -77,3 +77,7 @@ export type EmailVerificationRouteState = {
   codeSent?: boolean
   sendError?: string
 }
+
+export type AccountSession =
+  | { status: 'signed_out' | 'loading' | 'error' }
+  | { status: 'authenticated'; account: Account }

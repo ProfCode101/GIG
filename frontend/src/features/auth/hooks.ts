@@ -1,6 +1,6 @@
-import { useEffect, useState } from 'react'
+import { createContext, useContext, useEffect, useState } from 'react'
 import { useOutletContext } from 'react-router'
-import type { PasswordResetFlow } from './types'
+import type { AccountSession, PasswordResetFlow } from './types'
 
 export function usePasswordResetFlow() {
   return useOutletContext<PasswordResetFlow>()
@@ -23,4 +23,13 @@ export function useCountdown(deadline: number | null) {
   const seconds = String(secondsLeft % 60).padStart(2, '0')
 
   return { secondsLeft, display: `${minutes}:${seconds}` }
+}
+
+export const AuthContext = createContext<{
+  session: AccountSession
+  refreshAccount: () => void
+}>({ session: { status: 'signed_out' }, refreshAccount: () => {} })
+
+export function useAccountSession() {
+  return useContext(AuthContext)
 }

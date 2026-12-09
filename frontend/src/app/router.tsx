@@ -12,6 +12,8 @@ import {
   TooManyAttemptsPage,
   VerifyEmailPage,
 } from '../features/auth'
+import { CreateTaskPage } from '../features/client'
+import { DashboardPage } from '../features/dashboard'
 import { HomePage } from '../features/home'
 import { ProfilePage } from '../features/profile'
 import { TasksPage } from '../features/tasks'
@@ -47,7 +49,9 @@ export function AppRoutes() {
             <Route path="not-found" element={<AccountNotFoundPage />} />
           </Route>
         </Route>
+        <Route path="client/tasks/new" element={<CreateTaskPage />} />
         <Route path="tasks" element={<TasksPage />} />
+        <Route path="dashboard" element={<DashboardPage />} />
         <Route path="profile" element={<ProfilePage />} />
         <Route path="verification">
           <Route element={<NationalIdRoutes />}>

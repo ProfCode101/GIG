@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import type { FormEvent } from 'react'
-import { Link } from 'react-router'
+import { Link, useLocation, useNavigate } from 'react-router'
 import { clearAccessToken, getCurrentAccount, login, saveAccessToken } from '../api'
 import { resetPaths } from '../resetPaths'
 import type { Account } from '../types'
@@ -9,6 +9,8 @@ import { AuthIcon } from '../components/AuthIcon'
 import { TextField } from '../../../shared/components/TextField'
 
 export function AuthPage() {
+  const { state } = useLocation()
+  const navigate = useNavigate()
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
   const [account, setAccount] = useState<Account | null>(null)
@@ -23,7 +25,13 @@ export function AuthPage() {
     try {
       const result = await login(email.trim(), password)
       saveAccessToken(result.access_token)
-      setAccount(await getCurrentAccount(result.access_token))
+      const account = await getCurrentAccount(result.access_token)
+      const returnTo: unknown = state?.returnTo
+      if (typeof returnTo === 'string' && returnTo.startsWith('/') && !returnTo.startsWith('//') && !returnTo.includes('\\')) {
+        navigate(returnTo, { replace: true })
+        return
+      }
+      setAccount(account)
       setPassword('')
     } catch (requestError) {
       clearAccessToken()

@@ -62,7 +62,7 @@ export async function getCurrentAccount(token: string, signal?: AbortSignal): Pr
     cache: 'no-store',
   })
   const body: unknown = await response.json()
-  if (!response.ok) throw new Error(errorMessage(body, response.status))
+  if (!response.ok) throw new ApiError(response.status, errorMessage(body, response.status))
   return body as Account
 }
 

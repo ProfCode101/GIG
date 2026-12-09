@@ -22,7 +22,7 @@ export function HeroSection() {
             waits safely in escrow until you approve the finished job.
           </p>
           <div className="mt-8 flex flex-wrap gap-3">
-            <Link className={primaryLink} to="/auth">
+            <Link className={primaryLink} to="/client/tasks/new">
               Post a gig
               <LandingIcon name="arrow" className="size-4" />
             </Link>
