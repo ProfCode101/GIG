@@ -13,7 +13,8 @@ import {
   VerifyPhonePage,
 } from '../features/auth'
 import { HomePage } from '../features/home'
-import { TasksPage } from '../features/tasks'
+import { BrowseTasksPage } from '../features/tasks'
+import { OffersPage } from '../features/offers'
 import {
   EmailVerificationPage,
   FaceCheckPage,
@@ -45,7 +46,8 @@ export function AppRoutes() {
             <Route path="not-found" element={<AccountNotFoundPage />} />
           </Route>
         </Route>
-        <Route path="tasks" element={<TasksPage />} />
+        <Route path="tasks" element={<BrowseTasksPage />} />
+        <Route path="offers" element={<OffersPage />} />
         <Route path="verification">
           <Route index element={<EmailVerificationPage />} />
           <Route element={<NationalIdRoutes />}>

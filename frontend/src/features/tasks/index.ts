@@ -1,1 +1,1 @@
-export { TasksPage } from './pages/TasksPage'
+export { BrowseTasksPage } from './pages/BrowseTasksPage'

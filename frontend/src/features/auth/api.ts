@@ -6,9 +6,13 @@ import type {
   RequestResetResult,
   VerifyResetCodeResult,
 } from './types'
+import {
+  clearAccessToken as clearStoredAccessToken,
+  getAccessToken as readAccessToken,
+  setAccessToken,
+} from '../../shared/api/authToken'
 
 const API_BASE_URL = import.meta.env.VITE_API_BASE_URL?.replace(/\/$/, '') ?? '/api'
-const ACCESS_TOKEN_KEY = 'gig-access-token'
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null
@@ -53,11 +57,15 @@ export function login(email: string, password: string): Promise<LoginResponse> {
 }
 
 export function saveAccessToken(token: string): void {
-  window.sessionStorage.setItem(ACCESS_TOKEN_KEY, token)
+  setAccessToken(token)
 }
 
 export function clearAccessToken(): void {
-  window.sessionStorage.removeItem(ACCESS_TOKEN_KEY)
+  clearStoredAccessToken()
+}
+
+export function getAccessToken(): string | null {
+  return readAccessToken()
 }
 
 export async function getCurrentAccount(token: string): Promise<Account> {

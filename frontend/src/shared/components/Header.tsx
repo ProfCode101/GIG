@@ -3,6 +3,7 @@ import { Link, NavLink } from 'react-router'
 const navigation = [
   { to: '/', label: 'Home' },
   { to: '/tasks', label: 'Find work' },
+  { to: '/offers', label: 'My offers' },
   { to: '/verification', label: 'Verification' },
 ]
 
