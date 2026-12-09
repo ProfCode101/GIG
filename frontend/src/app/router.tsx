@@ -1,4 +1,4 @@
-import { Link, Route, Routes } from 'react-router'
+import { Link, Navigate, Route, Routes } from 'react-router'
 import { AuthPage } from '../features/auth'
 import { HomePage } from '../features/home'
 import { TasksPage } from '../features/tasks'
@@ -25,8 +25,8 @@ export function AppRoutes() {
             <Route path="national-id" element={<NationalIdUploadPage />} />
             <Route path="national-id/review" element={<NationalIdReviewPage />} />
             <Route path="face-check" element={<FaceCheckPage />} />
-            <Route path="status" element={<VerificationStatusPage status="pending" />} />
-            <Route path="status/verified" element={<VerificationStatusPage status="verified" />} />
+            <Route path="status" element={<VerificationStatusPage />} />
+            <Route path="status/verified" element={<Navigate to="/verification/status" replace />} />
           </Route>
         </Route>
         <Route

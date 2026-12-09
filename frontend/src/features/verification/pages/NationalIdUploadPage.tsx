@@ -1,40 +1,39 @@
+import type { FormEvent } from 'react'
 import { Link, useNavigate } from 'react-router'
+import { analyzeNationalId } from '../api'
 import { IdFileInput } from '../components/IdFileInput'
 import { VerificationFrame, verificationButton } from '../components/VerificationFrame'
-import { useNationalIdDraft } from '../hooks'
-
-const fieldClass = 'mt-2 block h-[50px] w-full rounded-xl border border-[#d7e2de] bg-white px-3.5 text-sm font-normal focus-visible:outline-2 focus-visible:outline-[#239f76]'
+import { useNationalIdDraft, useVerificationRequest } from '../hooks'
 
 export function NationalIdUploadPage() {
-  const { draft, updateDraft } = useNationalIdDraft()
+  const { draft, updateDraft, setCard } = useNationalIdDraft()
   const navigate = useNavigate()
+  const { busy, error, run } = useVerificationRequest()
+
+  function handleSubmit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+    const image = draft.front
+    if (!image) return
+
+    void run(async (signal) => {
+      const result = await analyzeNationalId(image, signal)
+      if (signal.aborted) return
+      setCard(result)
+      navigate('/verification/national-id/review')
+    })
+  }
 
   return (
     <VerificationFrame step={2} title="A real ID. A real you.">
       <p className="mt-2 text-sm text-[#526d65]">
-        Select both sides of your national identity card. All four corners should be visible.
+        Choose the front of your national identity card with the portrait and all four corners visible.
       </p>
-      <form className="mt-5" onSubmit={(event) => {
-        event.preventDefault()
-        if (draft.front && draft.back && draft.name.trim()) navigate('/verification/national-id/review')
-      }}>
-        <div className="grid gap-5 sm:grid-cols-2 sm:gap-x-6">
-          <label className="text-sm font-semibold">
-            Issuing country
-            <select className={fieldClass} value={draft.country} onChange={(event) => updateDraft({ country: event.target.value })}>
-              <option>Bangladesh</option>
-              <option>United States</option>
-              <option>United Kingdom</option>
-              <option>Other</option>
-            </select>
-          </label>
-          <label className="text-sm font-semibold">
-            Name on ID
-            <input required className={fieldClass} value={draft.name} onChange={(event) => updateDraft({ name: event.target.value })} />
-          </label>
+      <form className="mt-5" onSubmit={handleSubmit}>
+        <fieldset disabled={busy} className="grid gap-5 sm:grid-cols-2 sm:gap-x-6">
           <IdFileInput side="Front" file={draft.front} onSelect={(front) => updateDraft({ front })} />
           <IdFileInput side="Back" file={draft.back} onSelect={(back) => updateDraft({ back })} />
-        </div>
+        </fieldset>
+        <p className="mt-2 text-xs text-[#526d65]">The back is optional and stays in this tab. The API analyzes the front image.</p>
 
         <h3 className="mt-5 text-sm font-semibold">For a smooth verification</h3>
         <ul className="mt-4 space-y-4 text-xs text-[#526d65]">
@@ -45,14 +44,15 @@ export function NationalIdUploadPage() {
             </li>
           ))}
         </ul>
-        <button type="submit" disabled={!draft.front || !draft.back || !draft.name.trim()} className={`mt-5 w-full ${verificationButton}`}>
-          <span aria-hidden="true">→</span> Continue to review
+        {error && <p role="alert" className="mt-4 text-sm text-red-700">{error} <Link to="/auth" className="underline">Sign in</Link></p>}
+        <button type="submit" disabled={!draft.front || busy} className={`mt-5 w-full ${verificationButton}`}>
+          <span aria-hidden="true">→</span> {busy ? 'Analyzing ID…' : 'Continue to review'}
         </button>
       </form>
       <div className="mt-8 text-center">
         <Link to="/verification" className="text-sm font-semibold hover:underline">Back</Link>
       </div>
-      <p className="mt-8 text-xs text-[#526d65]">Demo mode · Files stay in this browser tab.</p>
+      <p className="mt-8 text-xs text-[#526d65]">The front image is sent for OCR and portrait comparison.</p>
     </VerificationFrame>
   )
 }
