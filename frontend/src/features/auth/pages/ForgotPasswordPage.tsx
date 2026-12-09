@@ -24,12 +24,16 @@ export function ForgotPasswordPage() {
     const result = await requestPasswordReset(trimmed)
     setSending(false)
 
+    if (result.status === 'not_found') {
+      updateReset({ email: trimmed, codeExpiresAt: null, resendAvailableAt: null, resetToken: null })
+      navigate(resetPaths.notFound)
+      return
+    }
     if (result.status !== 'sent') {
       setError(result.message)
       return
     }
 
-    // The same reply comes back whether or not the email has an account, so always continue.
     const now = Date.now()
     updateReset({
       email: trimmed,
@@ -65,7 +69,7 @@ export function ForgotPasswordPage() {
       </form>
 
       <Link to={resetPaths.login} className={`mt-6 inline-block ${authTextLink}`}>
-        Back to login
+        Back to sign in
       </Link>
 
     </AuthFrame>

@@ -137,6 +137,11 @@ class SamePassword(AuthError):
     error_code = "same_password"
 
 
+class EmailNotRegistered(AuthError):
+    status_code = 404
+    error_code = "account_not_found"
+
+
 class EmailUnavailable(AuthError):
     status_code = 503
     error_code = "email_unavailable"
@@ -533,9 +538,9 @@ def reset_password(
 # ---------- email OTP (email verification and password reset by email) ----------
 #
 # Rules: 6-digit codes from `secrets`, stored only as an HMAC, 10 minutes to live, single use,
-# 5 wrong tries per code, 60 s between sends and 5 sends per email per day (both silent, so
-# the reply never reveals whether an email is registered), and 20 requests per IP per hour
-# (this one answers 429, which is the same for every email).
+# 5 wrong tries per code, 60 s between sends and 5 sends per email per day (both silent), and
+# 20 requests per IP per hour (429). Forgot-password answers 404 for an email with no account;
+# the verification send keeps one reply for every email.
 
 
 def _require_email() -> None:
@@ -695,8 +700,13 @@ def _send_email_code(
     background: BackgroundTasks,
     eligible,
     message: str,
+    reveal_unregistered: bool = False,
 ) -> OtpSentOut:
-    """Shared body of both email code requests. Always returns the same reply."""
+    """Shared body of both email code requests.
+
+    With reveal_unregistered, an email that has no account gets a clear 404 (nothing is sent);
+    otherwise every request gets the same reply. The per-IP limit above counts both.
+    """
     _require_auth_config()
     _require_email()
     ip = _to_ip(client_ip) or ip_address("0.0.0.0")
@@ -705,6 +715,11 @@ def _send_email_code(
 
     reply = _otp_sent(db, message)
     user = db.scalar(select(User).where(User.email == email, User.deleted_at.is_(None)).with_for_update())
+
+    if user is None and reveal_unregistered:
+        _log_email_request(db, kind, email, None, ip, "bad_credentials")
+        db.commit()
+        raise EmailNotRegistered("No GIG account is registered with this email")
 
     if not eligible(user):
         _log_email_request(db, kind, email, user.id if user else None, ip, "bad_credentials")
@@ -769,10 +784,12 @@ def verify_email_otp(db: Session, email: str, code: str) -> AccountOut:
 def request_email_password_reset(
     db: Session, email: str, client_ip: str | None, background: BackgroundTasks
 ) -> OtpSentOut:
-    """Step 1 (email). Never reveals whether the email has an account."""
+    """Step 1 (email). An email with no account gets a clear "not registered" error (product decision);
+    the per-IP limit keeps anyone from checking many emails quickly."""
     return _send_email_code(
         db, "reset_request", EMAIL_RESET_PURPOSE, email, client_ip, background, _can_reset_by_email,
         "If this email belongs to an account, a reset code has been sent.",
+        reveal_unregistered=True,
     )
 
 
