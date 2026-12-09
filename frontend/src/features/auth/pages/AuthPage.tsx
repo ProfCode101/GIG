@@ -6,7 +6,7 @@ import { resetPaths } from '../resetPaths'
 import type { Account } from '../types'
 import { AuthFrame, authButton, authTextLink } from '../components/AuthFrame'
 import { AuthIcon } from '../components/AuthIcon'
-import { TextField } from '../components/TextField'
+import { TextField } from '../../../shared/components/TextField'
 
 export function AuthPage() {
   const [email, setEmail] = useState('')

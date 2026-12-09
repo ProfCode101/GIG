@@ -1,6 +1,5 @@
 import { Link, Route, Routes } from 'react-router'
 import {
-  AccountNotFoundPage,
   AuthPage,
   CheckInboxPage,
   ForgotPasswordPage,
@@ -13,8 +12,8 @@ import {
   VerifyPhonePage,
 } from '../features/auth'
 import { HomePage } from '../features/home'
-import { BrowseTasksPage } from '../features/tasks'
-import { OffersPage } from '../features/offers'
+import { ProfilePage } from '../features/profile'
+
 import {
   EmailVerificationPage,
   FaceCheckPage,
@@ -24,6 +23,7 @@ import {
   VerificationStatusPage,
 } from '../features/verification'
 import { MainLayout } from '../shared/components/MainLayout'
+import { TasksPage } from '../features/tasks/pages/TasksPage'
 
 export function AppRoutes() {
   return (
@@ -43,11 +43,10 @@ export function AppRoutes() {
             <Route path="done" element={<PasswordUpdatedPage />} />
             <Route path="expired" element={<ResetCodeExpiredPage />} />
             <Route path="too-many-attempts" element={<TooManyAttemptsPage />} />
-            <Route path="not-found" element={<AccountNotFoundPage />} />
           </Route>
         </Route>
-        <Route path="tasks" element={<BrowseTasksPage />} />
-        <Route path="offers" element={<OffersPage />} />
+        <Route path="tasks" element={<TasksPage />} />
+        <Route path="profile" element={<ProfilePage />} />
         <Route path="verification">
           <Route index element={<EmailVerificationPage />} />
           <Route element={<NationalIdRoutes />}>

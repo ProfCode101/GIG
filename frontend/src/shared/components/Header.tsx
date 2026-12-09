@@ -5,6 +5,7 @@ const navigation = [
   { to: '/tasks', label: 'Find work' },
   { to: '/offers', label: 'My offers' },
   { to: '/verification', label: 'Verification' },
+  { to: '/profile', label: 'Profile' },
 ]
 
 export function Header() {

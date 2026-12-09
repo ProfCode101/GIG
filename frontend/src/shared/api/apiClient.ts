@@ -1,74 +1,95 @@
 import { getAccessToken } from './authToken'
 
-const apiBaseUrl = import.meta.env.VITE_API_BASE_URL?.replace(/\/$/, '') ?? '/api'
+/** Base URL of the backend. Defaults to the Vite dev proxy (see vite.config.ts). */
+const apiBaseUrl: string = import.meta.env.VITE_API_URL ?? '/api'
 
-type ErrorBody = {
-  detail?: unknown
-}
+const genericMessage = 'Something went wrong. Please try again in a moment.'
 
+/** A failed backend request. `code` and `attemptsLeft` come from the backend's JSON error body. */
 export class ApiError extends Error {
   readonly status: number
+  readonly code?: string
+  readonly attemptsLeft?: number
+  readonly retryAfterSeconds?: number
 
-  constructor(status: number, message: string) {
+  constructor(
+    status: number,
+    message: string,
+    extra: { code?: string; attemptsLeft?: number; retryAfterSeconds?: number } = {},
+  ) {
     super(message)
     this.name = 'ApiError'
     this.status = status
+    this.code = extra.code
+    this.attemptsLeft = extra.attemptsLeft
+    this.retryAfterSeconds = extra.retryAfterSeconds
   }
 }
 
-function messageFromBody(body: unknown, status: number): string {
-  if (status === 401) return 'Please sign in first.'
-  if (status === 403) return 'A verified Worker account is required for this request.'
-
-  if (typeof body === 'object' && body !== null && 'detail' in body) {
-    const detail = (body as ErrorBody).detail
-    if (typeof detail === 'string') return detail
-    if (Array.isArray(detail)) {
-      const messages = detail
-        .map((item) =>
-          typeof item === 'object' && item !== null && 'msg' in item && typeof item.msg === 'string'
-            ? item.msg
-            : null,
-        )
-        .filter((message): message is string => message !== null)
-      if (messages.length) return messages.join(' ')
-    }
-  }
-  return `Request failed (${status}). Please try again.`
+type ErrorBody = {
+  detail?: unknown
+  code?: string
+  attempts_left?: number
+  retry_after?: number
 }
 
-async function request<T>(path: string, method: 'GET' | 'POST', payload?: unknown): Promise<T> {
+async function readError(response: Response): Promise<ApiError> {
+  let body: ErrorBody = {}
+  try {
+    body = (await response.json()) as ErrorBody
+  } catch {
+    // not JSON (e.g. a proxy error page)
+  }
+
+  let message = genericMessage
+  if (response.status === 401) {
+    message = 'Please sign in to continue.'
+  } else if (typeof body.detail === 'string' && response.status < 500) {
+    message = body.detail
+  } else if (response.status === 422) {
+    message = 'Please check what you entered and try again.'
+  } else if (response.status === 503 && typeof body.detail === 'string') {
+    message = body.detail
+  }
+
+  return new ApiError(response.status, message, {
+    code: body.code,
+    attemptsLeft: body.attempts_left,
+    retryAfterSeconds: body.retry_after,
+  })
+}
+
+type Method = 'GET' | 'POST' | 'PATCH' | 'PUT' | 'DELETE'
+
+/** Call the backend with JSON and return the parsed JSON reply. Throws ApiError on failure. */
+async function apiRequest<T>(method: Method, path: string, body?: unknown): Promise<T> {
   const headers: Record<string, string> = { Accept: 'application/json' }
+  if (body !== undefined) headers['Content-Type'] = 'application/json'
   const token = getAccessToken()
   if (token) headers.Authorization = `Bearer ${token}`
-  if (payload !== undefined) headers['Content-Type'] = 'application/json'
 
   let response: Response
   try {
     response = await fetch(`${apiBaseUrl}${path}`, {
       method,
       headers,
-      body: payload === undefined ? undefined : JSON.stringify(payload),
+      body: body === undefined ? undefined : JSON.stringify(body),
     })
   } catch {
-    throw new ApiError(0, 'Unable to reach the server. Check your connection and try again.')
+    throw new ApiError(0, 'We couldn’t reach the server. Check your connection and try again.', { code: 'network' })
   }
 
+  if (!response.ok) throw await readError(response)
   if (response.status === 204) return undefined as T
-  let body: unknown
-  try {
-    body = await response.json()
-  } catch {
-    body = null
-  }
-  if (!response.ok) throw new ApiError(response.status, messageFromBody(body, response.status))
-  return body as T
+  return (await response.json()) as T
 }
 
-export function apiGet<T>(path: string): Promise<T> {
-  return request(path, 'GET')
-}
+export const apiGet = <T>(path: string) => apiRequest<T>('GET', path)
+export const apiPost = <T>(path: string, body: unknown) => apiRequest<T>('POST', path, body)
+export const apiPatch = <T>(path: string, body: unknown) => apiRequest<T>('PATCH', path, body)
+export const apiPut = <T>(path: string, body: unknown) => apiRequest<T>('PUT', path, body)
 
-export function apiPost<T>(path: string, payload?: unknown): Promise<T> {
-  return request(path, 'POST', payload)
+/** A message that is safe to show for any thrown value. */
+export function errorMessage(error: unknown): string {
+  return error instanceof ApiError ? error.message : genericMessage
 }

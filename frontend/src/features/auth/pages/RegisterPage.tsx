@@ -4,7 +4,7 @@ import { Link, useNavigate } from 'react-router'
 import { registerAccount, sendPhoneOtp } from '../api'
 import { AuthFrame, authButton, authTextLink } from '../components/AuthFrame'
 import { AuthIcon } from '../components/AuthIcon'
-import { TextField } from '../components/TextField'
+import { TextField } from '../../../shared/components/TextField'
 import type { UserRole } from '../types'
 
 export function RegisterPage() {

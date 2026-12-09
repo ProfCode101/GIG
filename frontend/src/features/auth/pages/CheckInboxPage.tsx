@@ -1,15 +1,15 @@
 import { useEffect, useRef, useState } from 'react'
 import type { FormEvent } from 'react'
 import { Link, Navigate, useNavigate } from 'react-router'
-import { demoExpiredCode, demoResetCode, maxCodeAttempts, requestPasswordReset, verifyResetCode } from '../api'
+import { requestPasswordReset, verifyResetCode } from '../api'
 import { AuthFrame, authButton, authTextLink } from '../components/AuthFrame'
 import { AuthIcon } from '../components/AuthIcon'
-import { DemoHint } from '../components/DemoHint'
-import { TextField } from '../components/TextField'
+import { TextField } from '../../../shared/components/TextField'
 import { useCountdown, usePasswordResetFlow } from '../hooks'
 import { resetPaths } from '../resetPaths'
 
-function wrongCodeMessage(attemptsLeft: number) {
+function wrongCodeMessage(attemptsLeft: number | null) {
+  if (attemptsLeft === null) return 'That code is incorrect or no longer active. Check the email or request a new code.'
   if (attemptsLeft === 1) {
     return 'That code is incorrect. You have 1 attempt left before you’ll need a new code.'
   }
@@ -20,6 +20,7 @@ export function CheckInboxPage() {
   const navigate = useNavigate()
   const { reset, updateReset } = usePasswordResetFlow()
   const { secondsLeft, display } = useCountdown(reset.codeExpiresAt)
+  const { secondsLeft: resendSecondsLeft, display: resendDisplay } = useCountdown(reset.resendAvailableAt)
   const [code, setCode] = useState('')
   const [error, setError] = useState('')
   const [notice, setNotice] = useState('')
@@ -49,6 +50,9 @@ export function CheckInboxPage() {
       setError(wrongCodeMessage(result.attemptsLeft))
       setNotice('')
       codeInputRef.current?.select() // keep the code so a single typo is quick to fix
+    } else if (result.status === 'error') {
+      setError(result.message)
+      setNotice('')
     } else {
       updateReset({ resetToken: result.resetToken })
       navigate(resetPaths.newPassword, { replace: true })
@@ -61,17 +65,24 @@ export function CheckInboxPage() {
     setBusy(false)
 
     if (result.status === 'sent') {
-      updateReset({ codeExpiresAt: Date.now() + result.expiresInSeconds * 1000 })
+      const now = Date.now()
+      updateReset({
+        codeExpiresAt: now + result.expiresInSeconds * 1000,
+        resendAvailableAt: now + result.resendAfterSeconds * 1000,
+      })
       setCode('')
       setError('')
-      setNotice(`A new code is on its way to ${reset.email}.`)
+      setNotice(`If ${reset.email} has a GIG account, a new code is on its way.`)
+    } else {
+      setNotice('')
+      setError(result.message)
     }
   }
 
   return (
     <AuthFrame
       title="Check your inbox"
-      description={<>We sent a 6-digit reset code to <strong className="font-semibold text-[#063830]">{reset.email}</strong>.</>}
+      description={<>If <strong className="font-semibold text-[#063830]">{reset.email}</strong> has a GIG account, we sent a 6-digit reset code to it.</>}
     >
       <form className="mt-6" onSubmit={handleSubmit}>
         <TextField
@@ -101,9 +112,15 @@ export function CheckInboxPage() {
       </form>
 
       <div className="mt-6 flex flex-col items-start gap-4">
-        <button type="button" onClick={handleResend} disabled={busy} className={`${authTextLink} disabled:opacity-60`}>
-          Resend reset code
-        </button>
+        {resendSecondsLeft > 0 ? (
+          <p className="text-sm text-[#526d65]">
+            Resend code in <span className="font-semibold tabular-nums">{resendDisplay}</span>
+          </p>
+        ) : (
+          <button type="button" onClick={handleResend} disabled={busy} className={`${authTextLink} disabled:opacity-60`}>
+            Resend reset code
+          </button>
+        )}
         {notice && <p role="status" className="text-xs text-[#526d65]">{notice}</p>}
         <p className="text-xs text-[#526d65]">
           Entered the wrong email?{' '}
@@ -115,11 +132,6 @@ export function CheckInboxPage() {
           Back to login
         </Link>
       </div>
-
-      <DemoHint>
-        Use <strong>{demoResetCode}</strong> to continue, or <strong>{demoExpiredCode}</strong> to see the expired-code screen.
-        Any other code counts as wrong; after {maxCodeAttempts} wrong tries the code is locked.
-      </DemoHint>
     </AuthFrame>
   )
 }

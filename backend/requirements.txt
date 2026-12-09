@@ -13,3 +13,6 @@ python-jose[cryptography]
 passlib[bcrypt]
 bcrypt>=4
 python-dotenv
+
+# Outgoing HTTP (Brevo transactional email API)
+httpx

@@ -1,4 +1,4 @@
-import type { PasswordStrength } from '../types'
+import type { PasswordStrength } from '../utils/passwordStrength'
 
 const barColors = ['', 'bg-red-500', 'bg-amber-500', 'bg-[#7cc9a8]', 'bg-[#2bad80]']
 
