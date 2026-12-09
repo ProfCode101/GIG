@@ -12,10 +12,10 @@ export function IdFileInput({ side, file, onSelect }: IdFileInputProps) {
   const [error, setError] = useState('')
 
   function selectFile(selected: File) {
-    if (!/\.(jpe?g|png|pdf)$/i.test(selected.name)) {
-      setError('Choose a JPG, PNG, or PDF file.')
-    } else if (!selected.size || selected.size > 10 * 1024 * 1024) {
-      setError('Choose a non-empty file up to 10 MB.')
+    if (!/\.(jpe?g|png|webp)$/i.test(selected.name)) {
+      setError('Choose a JPG, PNG, or WebP file.')
+    } else if (!selected.size || selected.size > 5 * 1024 * 1024) {
+      setError('Choose a non-empty file up to 5 MiB.')
     } else {
       setError('')
       onSelect(selected)
@@ -35,7 +35,7 @@ export function IdFileInput({ side, file, onSelect }: IdFileInputProps) {
       >
         <input
           type="file"
-          accept=".jpg,.jpeg,.png,.pdf"
+          accept=".jpg,.jpeg,.png,.webp"
           aria-label={`${side} of national ID`}
           aria-describedby={error ? id : undefined}
           className="sr-only"
@@ -48,7 +48,7 @@ export function IdFileInput({ side, file, onSelect }: IdFileInputProps) {
         <IdDocumentIcon selected={Boolean(file)} />
         <span className="text-sm font-semibold">{side} of national ID</span>
         <span className="max-w-full text-xs break-all text-[#526d65]">
-          {file ? `${file.name} · ${Math.max(1, Math.round(file.size / 1024))} KB` : 'JPG, PNG or PDF · Max 10 MB'}
+          {file ? `${file.name} · ${Math.max(1, Math.round(file.size / 1024))} KB` : 'JPG, PNG or WebP · Max 5 MiB'}
         </span>
         <span className="text-xs font-semibold">{file ? '✓ Selected · Replace file' : 'Choose file or drag & drop'}</span>
       </label>

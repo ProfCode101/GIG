@@ -1,5 +1,10 @@
+import type { AnalyzedCard, FaceCheckResult, VerificationStatusResponse } from './types'
 import { ApiError, apiPost, errorMessage } from '../../shared/api/apiClient'
 import type { SendCodeResult, VerifyEmailResult } from './types'
+
+
+
+//TODO: integrate nid,face verification,verifaction status api
 
 type OtpSentResponse = { message: string; expires_in: number; resend_after: number }
 
