@@ -13,6 +13,8 @@ from app.modules.users.service import UserError
 from app.modules.verification.api import router as verification_router
 from app.modules.auth.api import handle_auth_error, router as auth_router
 from app.modules.auth.service import AuthError
+from app.modules.profiles.api import router as profiles_router
+from app.modules.profiles.service import ProfileError
 
 router = APIRouter()
 
@@ -43,3 +45,5 @@ app.include_router(users_router)
 app.include_router(verification_router)
 app.add_exception_handler(AuthError, handle_auth_error)
 app.include_router(auth_router)
+app.add_exception_handler(ProfileError, handle_auth_error)
+app.include_router(profiles_router)

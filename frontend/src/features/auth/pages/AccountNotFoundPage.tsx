@@ -31,7 +31,7 @@ export function AccountNotFoundPage() {
       </div>
 
       <Link to={resetPaths.login} className={`mt-6 inline-block ${authTextLink}`}>
-        Back to login
+        Back to sign in
       </Link>
     </AuthFrame>
   )

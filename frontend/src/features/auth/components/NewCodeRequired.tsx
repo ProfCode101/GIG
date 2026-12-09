@@ -2,7 +2,7 @@ import { useState } from 'react'
 import type { ReactNode } from 'react'
 import { Link, useNavigate } from 'react-router'
 import { requestPasswordReset } from '../api'
-import { usePasswordResetFlow } from '../hooks'
+import { useCountdown, usePasswordResetFlow } from '../hooks'
 import { resetPaths } from '../resetPaths'
 import { AuthFrame, authButton, authSecondaryButton, authTextLink } from './AuthFrame'
 import { AuthIcon } from './AuthIcon'
@@ -21,17 +21,28 @@ export function NewCodeRequired({ icon, title, reason }: NewCodeRequiredProps) {
   const navigate = useNavigate()
   const { reset, updateReset } = usePasswordResetFlow()
   const [sending, setSending] = useState(false)
+  const [error, setError] = useState('')
+  // The backend silently ignores requests inside the resend cooldown, so wait it out here.
+  const { secondsLeft: waitSeconds, display: waitDisplay } = useCountdown(reset.resendAvailableAt)
 
   async function handleSendNewCode() {
     setSending(true)
+    setError('')
     const result = await requestPasswordReset(reset.email)
     setSending(false)
 
     if (result.status === 'sent') {
-      updateReset({ codeExpiresAt: Date.now() + result.expiresInSeconds * 1000, resetToken: null })
+      const now = Date.now()
+      updateReset({
+        codeExpiresAt: now + result.expiresInSeconds * 1000,
+        resendAvailableAt: now + result.resendAfterSeconds * 1000,
+        resetToken: null,
+      })
       navigate(resetPaths.verify, { replace: true })
-    } else {
+    } else if (result.status === 'not_found') {
       navigate(resetPaths.notFound, { replace: true })
+    } else {
+      setError(result.message)
     }
   }
 
@@ -46,11 +57,16 @@ export function NewCodeRequired({ icon, title, reason }: NewCodeRequiredProps) {
 
   return (
     <AuthFrame icon={<ResultBadge icon={icon} tone="warning" />} title={title} description={description}>
+      {error && (
+        <p role="alert" className="mt-6 text-sm text-red-700">
+          {error}
+        </p>
+      )}
       <div className="mt-6 grid gap-3">
         {reset.email ? (
-          <button type="button" onClick={handleSendNewCode} disabled={sending} className={authButton}>
+          <button type="button" onClick={handleSendNewCode} disabled={sending || waitSeconds > 0} className={authButton}>
             <AuthIcon name="arrowUpRight" />
-            {sending ? 'Sending code…' : 'Send a new code'}
+            {sending ? 'Sending code…' : waitSeconds > 0 ? `Send a new code in ${waitDisplay}` : 'Send a new code'}
           </button>
         ) : (
           <Link to={resetPaths.request} className={authButton}>
@@ -66,7 +82,7 @@ export function NewCodeRequired({ icon, title, reason }: NewCodeRequiredProps) {
       </div>
 
       <Link to={resetPaths.login} className={`mt-6 inline-block ${authTextLink}`}>
-        Back to login
+        Back to sign in
       </Link>
     </AuthFrame>
   )

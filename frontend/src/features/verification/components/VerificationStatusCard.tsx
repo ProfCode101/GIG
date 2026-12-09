@@ -3,12 +3,13 @@ import type { VerificationStatus } from '../types'
 
 type VerificationStatusCardProps = {
   status: VerificationStatus
+  badge?: string
   title: string
   description: string
   children: ReactNode
 }
 
-export function VerificationStatusCard({ status, title, description, children }: VerificationStatusCardProps) {
+export function VerificationStatusCard({ status, badge, title, description, children }: VerificationStatusCardProps) {
   const verified = status === 'verified'
 
   return (
@@ -27,7 +28,7 @@ export function VerificationStatusCard({ status, title, description, children }:
         </div>
 
         <span className={`mt-5 inline-flex rounded-full px-2.5 py-1.5 text-[11px] leading-tight font-semibold uppercase ${verified ? 'bg-[#e6f6f1]' : 'bg-[#fdf2d7] text-[#754c0e]'}`}>
-          {verified ? 'Identity verified' : 'Verification in review'}
+          {badge ?? (verified ? 'Identity verified' : 'Verification pending')}
         </span>
         <h1 id="verification-status-title" className="mt-6 text-3xl leading-tight font-semibold tracking-tight sm:text-4xl">{title}</h1>
         <p className="mt-6 text-[15px] leading-relaxed text-[#526d65]">{description}</p>

@@ -3,26 +3,28 @@ import type { FormEvent } from 'react'
 import { Link } from 'react-router'
 import { VerificationCodeInput } from '../components/VerificationCodeInput'
 import { VerificationFrame, verificationButton } from '../components/VerificationFrame'
-import { demoVerificationCode, useEmailVerification } from '../hooks'
+import { useEmailVerification } from '../hooks'
 
 export function EmailVerificationPage() {
   const [email, setEmail] = useState('')
-  const { sentTo, code, secondsLeft, verified, error, sendCode, changeCode, verifyCode } = useEmailVerification()
+  const { sentTo, code, secondsLeft, verified, error, sendError, busy, needsNewCode, sendCode, changeCode, verifyCode } =
+    useEmailVerification()
+  const resendIn = `${String(Math.floor(secondsLeft / 60)).padStart(2, '0')}:${String(secondsLeft % 60).padStart(2, '0')}`
 
   function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
 
     if (sentTo) {
-      verifyCode()
+      void verifyCode()
     } else {
-      sendCode(email.trim())
+      void sendCode(email.trim())
     }
   }
 
   return (
-    <VerificationFrame step={1} title={verified ? 'Email verification demo complete' : 'First, your email address.'}>
+    <VerificationFrame step={1} title={verified ? 'Email verified' : 'First, your email address.'}>
     {verified ? (
-      <p role="status" className="mt-3 text-sm text-[#526d65]">You entered the correct demo code for {sentTo}.</p>
+      <p role="status" className="mt-3 text-sm text-[#526d65]">{sentTo} is verified. You can now log in and continue.</p>
     ) : (
       <>
         <p className="mt-2 text-sm text-[#526d65]">
@@ -50,9 +52,10 @@ export function EmailVerificationPage() {
                   <circle cx="12" cy="12" r="9" /><path d="m8 12 2.5 2.5L16 9" />
                 </svg>
                 <div className="min-w-0">
-                  <p className="text-sm font-semibold">Demo code ready</p>
+                  <p className="text-sm font-semibold">Check your inbox</p>
                   <p id="verification-code-help" className="mt-0.5 text-xs break-words text-[#435f57]">
-                    Use <strong>{demoVerificationCode}</strong> to test the email verification step.
+                    If <strong>{sentTo}</strong> needs verifying, we sent it a 6-digit code. It expires in 10 minutes.
+                    Check your spam folder if it hasn’t arrived.
                   </p>
                 </div>
               </div>
@@ -61,18 +64,29 @@ export function EmailVerificationPage() {
               <p id="verification-resend" className="mt-2 text-xs text-[#526d65]">
                 Didn’t get it?{' '}
                 {secondsLeft > 0 ? (
-                  <>Resend code in 00:{String(secondsLeft).padStart(2, '0')}</>
+                  <>Resend code in <span className="tabular-nums">{resendIn}</span></>
                 ) : (
-                  <button type="button" onClick={() => sendCode(sentTo)} className="cursor-pointer font-semibold text-[#063830] underline">
-                    Resend code
+                  <button type="button" onClick={() => void sendCode(sentTo)} disabled={busy} className="cursor-pointer font-semibold text-[#063830] underline disabled:opacity-60">
+                    {needsNewCode ? 'Send a new code' : 'Resend code'}
                   </button>
                 )}
               </p>
             </>
           )}
 
-          <button type="submit" disabled={Boolean(sentTo) && code.length < 6} className={`mt-5 w-full ${verificationButton}`}>
-            {sentTo ? 'Verify & continue' : 'Send verification code'}
+          {sendError && (
+            <p role="alert" className="mt-4 text-sm text-red-700">
+              {sendError}
+              {!sentTo && secondsLeft > 0 && <> Try again in <span className="tabular-nums">{resendIn}</span>.</>}
+            </p>
+          )}
+
+          <button
+            type="submit"
+            disabled={busy || (sentTo ? code.length < 6 || needsNewCode : secondsLeft > 0)}
+            className={`mt-5 w-full ${verificationButton}`}
+          >
+            {sentTo ? (busy ? 'Checking…' : 'Verify & continue') : busy ? 'Sending code…' : 'Send verification code'}
           </button>
         </form>
       </>
@@ -82,7 +96,6 @@ export function EmailVerificationPage() {
         {verified ? 'Continue to national ID' : 'Finish later'}
       </Link>
     </div>
-    <p className="mt-8 text-xs text-[#526d65]">Demo mode · Email delivery is simulated.</p>
     </VerificationFrame>
   )
 }

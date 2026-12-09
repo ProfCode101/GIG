@@ -1,4 +1,4 @@
-import { Link, Route, Routes } from 'react-router'
+import { Link, Navigate, Route, Routes } from 'react-router'
 import {
   AccountNotFoundPage,
   AuthPage,
@@ -6,11 +6,14 @@ import {
   ForgotPasswordPage,
   PasswordResetRoutes,
   PasswordUpdatedPage,
+  RegisterPage,
   ResetCodeExpiredPage,
   SetNewPasswordPage,
   TooManyAttemptsPage,
+  VerifyPhonePage,
 } from '../features/auth'
 import { HomePage } from '../features/home'
+import { ProfilePage } from '../features/profile'
 import { TasksPage } from '../features/tasks'
 import {
   EmailVerificationPage,
@@ -31,6 +34,8 @@ export function AppRoutes() {
       <Route element={<MainLayout />}>
         <Route path="auth">
           <Route index element={<AuthPage />} />
+          <Route path="register" element={<RegisterPage />} />
+          <Route path="verify-phone" element={<VerifyPhonePage />} />
           <Route path="forgot-password" element={<PasswordResetRoutes />}>
             <Route index element={<ForgotPasswordPage />} />
             <Route path="verify" element={<CheckInboxPage />} />
@@ -42,14 +47,15 @@ export function AppRoutes() {
           </Route>
         </Route>
         <Route path="tasks" element={<TasksPage />} />
+        <Route path="profile" element={<ProfilePage />} />
         <Route path="verification">
           <Route index element={<EmailVerificationPage />} />
           <Route element={<NationalIdRoutes />}>
             <Route path="national-id" element={<NationalIdUploadPage />} />
             <Route path="national-id/review" element={<NationalIdReviewPage />} />
             <Route path="face-check" element={<FaceCheckPage />} />
-            <Route path="status" element={<VerificationStatusPage status="pending" />} />
-            <Route path="status/verified" element={<VerificationStatusPage status="verified" />} />
+            <Route path="status" element={<VerificationStatusPage />} />
+            <Route path="status/verified" element={<Navigate to="/verification/status" replace />} />
           </Route>
         </Route>
         <Route

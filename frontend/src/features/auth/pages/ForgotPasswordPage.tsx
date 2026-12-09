@@ -1,11 +1,10 @@
 import { useState } from 'react'
 import type { FormEvent } from 'react'
 import { Link, useNavigate } from 'react-router'
-import { demoResetAccount, requestPasswordReset } from '../api'
+import { requestPasswordReset } from '../api'
 import { AuthFrame, authButton, authTextLink } from '../components/AuthFrame'
 import { AuthIcon } from '../components/AuthIcon'
-import { DemoHint } from '../components/DemoHint'
-import { TextField } from '../components/TextField'
+import { TextField } from '../../../shared/components/TextField'
 import { usePasswordResetFlow } from '../hooks'
 import { resetPaths } from '../resetPaths'
 
@@ -14,22 +13,34 @@ export function ForgotPasswordPage() {
   const { reset, updateReset } = usePasswordResetFlow()
   const [email, setEmail] = useState(reset.email)
   const [sending, setSending] = useState(false)
+  const [error, setError] = useState('')
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
     const trimmed = email.trim()
     setSending(true)
+    setError('')
 
     const result = await requestPasswordReset(trimmed)
     setSending(false)
 
     if (result.status === 'not_found') {
-      updateReset({ email: trimmed, codeExpiresAt: null, resetToken: null })
+      updateReset({ email: trimmed, codeExpiresAt: null, resendAvailableAt: null, resetToken: null })
       navigate(resetPaths.notFound)
       return
     }
+    if (result.status !== 'sent') {
+      setError(result.message)
+      return
+    }
 
-    updateReset({ email: trimmed, codeExpiresAt: Date.now() + result.expiresInSeconds * 1000, resetToken: null })
+    const now = Date.now()
+    updateReset({
+      email: trimmed,
+      codeExpiresAt: now + result.expiresInSeconds * 1000,
+      resendAvailableAt: now + result.resendAfterSeconds * 1000,
+      resetToken: null,
+    })
     navigate(resetPaths.verify)
   }
 
@@ -43,7 +54,11 @@ export function ForgotPasswordPage() {
           autoComplete="email"
           placeholder="you@example.com"
           value={email}
-          onChange={(event) => setEmail(event.target.value)}
+          onChange={(event) => {
+            setEmail(event.target.value)
+            setError('')
+          }}
+          error={error}
           hint="Use the email address linked to your GIG account."
           required
         />
@@ -54,12 +69,9 @@ export function ForgotPasswordPage() {
       </form>
 
       <Link to={resetPaths.login} className={`mt-6 inline-block ${authTextLink}`}>
-        Back to login
+        Back to sign in
       </Link>
 
-      <DemoHint>
-        <strong>{demoResetAccount}</strong> has an account. Any other email shows “Account not found”.
-      </DemoHint>
     </AuthFrame>
   )
 }
