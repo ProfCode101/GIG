@@ -5,9 +5,11 @@ import {
   ForgotPasswordPage,
   PasswordResetRoutes,
   PasswordUpdatedPage,
+  RegisterPage,
   ResetCodeExpiredPage,
   SetNewPasswordPage,
   TooManyAttemptsPage,
+  VerifyPhonePage,
 } from '../features/auth'
 import { HomePage } from '../features/home'
 import { ProfilePage } from '../features/profile'
@@ -31,6 +33,8 @@ export function AppRoutes() {
       <Route element={<MainLayout />}>
         <Route path="auth">
           <Route index element={<AuthPage />} />
+          <Route path="register" element={<RegisterPage />} />
+          <Route path="verify-phone" element={<VerifyPhonePage />} />
           <Route path="forgot-password" element={<PasswordResetRoutes />}>
             <Route index element={<ForgotPasswordPage />} />
             <Route path="verify" element={<CheckInboxPage />} />
