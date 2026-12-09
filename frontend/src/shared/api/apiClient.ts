@@ -62,9 +62,15 @@ async function readError(response: Response): Promise<ApiError> {
 type Method = 'GET' | 'POST' | 'PATCH' | 'PUT' | 'DELETE'
 
 /** Call the backend with JSON and return the parsed JSON reply. Throws ApiError on failure. */
-async function apiRequest<T>(method: Method, path: string, body?: unknown): Promise<T> {
+async function apiRequest<T>(
+  method: Method,
+  path: string,
+  body?: unknown,
+  signal?: AbortSignal,
+): Promise<T> {
   const headers: Record<string, string> = { Accept: 'application/json' }
-  if (body !== undefined) headers['Content-Type'] = 'application/json'
+  const isFormData = typeof FormData !== 'undefined' && body instanceof FormData
+  if (body !== undefined && !isFormData) headers['Content-Type'] = 'application/json'
   const token = getAccessToken()
   if (token) headers.Authorization = `Bearer ${token}`
 
@@ -73,9 +79,11 @@ async function apiRequest<T>(method: Method, path: string, body?: unknown): Prom
     response = await fetch(`${apiBaseUrl}${path}`, {
       method,
       headers,
-      body: body === undefined ? undefined : JSON.stringify(body),
+      body: body === undefined ? undefined : isFormData ? body : JSON.stringify(body),
+      signal,
     })
   } catch {
+    if (signal?.aborted) throw new DOMException('The request was aborted.', 'AbortError')
     throw new ApiError(0, 'We couldn’t reach the server. Check your connection and try again.', { code: 'network' })
   }
 
@@ -84,8 +92,11 @@ async function apiRequest<T>(method: Method, path: string, body?: unknown): Prom
   return (await response.json()) as T
 }
 
-export const apiGet = <T>(path: string) => apiRequest<T>('GET', path)
-export const apiPost = <T>(path: string, body: unknown) => apiRequest<T>('POST', path, body)
+export const apiGet = <T>(path: string, signal?: AbortSignal) => apiRequest<T>('GET', path, undefined, signal)
+export const apiPost = <T>(path: string, body: unknown, signal?: AbortSignal) =>
+  apiRequest<T>('POST', path, body, signal)
+export const apiPostForm = <T>(path: string, body: FormData, signal?: AbortSignal) =>
+  apiRequest<T>('POST', path, body, signal)
 export const apiPatch = <T>(path: string, body: unknown) => apiRequest<T>('PATCH', path, body)
 export const apiPut = <T>(path: string, body: unknown) => apiRequest<T>('PUT', path, body)
 

@@ -1,12 +1,40 @@
+import { ApiError, apiGet, apiPost, apiPostForm, errorMessage } from '../../shared/api/apiClient'
 import type { AnalyzedCard, FaceCheckResult, VerificationStatusResponse } from './types'
-import { ApiError, apiPost, errorMessage } from '../../shared/api/apiClient'
 import type { SendCodeResult, VerifyEmailResult } from './types'
 
-
-
-//TODO: integrate nid,face verification,verifaction status api
-
 type OtpSentResponse = { message: string; expires_in: number; resend_after: number }
+
+export function analyzeNationalId(image: File, signal?: AbortSignal): Promise<AnalyzedCard> {
+  const body = new FormData()
+  body.append('image', image)
+  return apiPostForm('/verification/analyze', body, signal)
+}
+
+export async function submitFaceCheck(
+  submissionId: string,
+  photo: Blob,
+  passed: boolean,
+  signal?: AbortSignal,
+): Promise<FaceCheckResult> {
+  const body = new FormData()
+  body.append('submission_id', submissionId)
+  body.append('photo', photo, 'face-check.jpg')
+  const result = await apiPostForm<FaceCheckResult>('/verification/face_check', body, signal)
+  if (!result.matched) {
+    throw new ApiError(422, 'The photo did not match your ID portrait. Try again with a clear, straight-on photo.')
+  }
+
+  await apiPost('/verification/liveliness', {
+    submission_id: submissionId,
+    face_revision: result.face_revision,
+    passed,
+  }, signal)
+  return result
+}
+
+export function getVerificationStatus(signal?: AbortSignal): Promise<VerificationStatusResponse> {
+  return apiGet('/verification/status', signal)
+}
 
 export async function sendEmailVerificationCode(email: string): Promise<SendCodeResult> {
   try {
