@@ -5,7 +5,9 @@ import { Avatar } from './Avatar'
 const navigation = [
   { to: '/', label: 'Home' },
   { to: '/tasks', label: 'Find work', role: 'worker' },
+  { to: '/offers', label: 'My offers', role: 'worker' },
   { to: '/client/tasks/new', label: 'Post a gig', role: 'client' },
+  { to: '/verification', label: 'Verification' },
 ] as const
 
 const actionClass = 'inline-flex min-h-11 items-center rounded-xl bg-[#2bad80] px-3 text-sm font-semibold text-[#032f26] hover:bg-[#39c094] aria-[current=page]:underline sm:px-5'
@@ -34,7 +36,6 @@ export function Header() {
             </NavLink>
           ))}
         </nav>
-
         <nav aria-label="Account navigation" className="ml-auto flex items-center gap-3 sm:gap-5">
           {session.status === 'signed_out' && (
             <>

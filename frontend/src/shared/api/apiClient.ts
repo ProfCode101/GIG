@@ -92,8 +92,9 @@ async function apiRequest<T>(
   return (await response.json()) as T
 }
 
-export const apiGet = <T>(path: string, signal?: AbortSignal) => apiRequest<T>('GET', path, undefined, signal)
-export const apiPost = <T>(path: string, body: unknown, signal?: AbortSignal) =>
+export const apiGet = <T>(path: string, signal?: AbortSignal) =>
+  apiRequest<T>('GET', path, undefined, signal)
+export const apiPost = <T>(path: string, body?: unknown, signal?: AbortSignal) =>
   apiRequest<T>('POST', path, body, signal)
 export const apiPostForm = <T>(path: string, body: FormData, signal?: AbortSignal) =>
   apiRequest<T>('POST', path, body, signal)

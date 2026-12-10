@@ -16,7 +16,7 @@ import { CreateTaskPage } from '../features/client'
 import { DashboardPage } from '../features/dashboard'
 import { HomePage } from '../features/home'
 import { ProfilePage } from '../features/profile'
-import { TasksPage } from '../features/tasks'
+
 import {
   EmailVerificationPage,
   FaceCheckPage,
@@ -26,6 +26,8 @@ import {
   VerificationStatusPage,
 } from '../features/verification'
 import { MainLayout } from '../shared/components/MainLayout'
+import { BrowseTasksPage } from '../features/tasks'
+import { OffersPage } from '../features/offers'
 
 export function AppRoutes() {
   return (
@@ -49,8 +51,9 @@ export function AppRoutes() {
             <Route path="not-found" element={<AccountNotFoundPage />} />
           </Route>
         </Route>
+        <Route path="tasks" element={<BrowseTasksPage />} />
+        <Route path="offers" element={<OffersPage />} />
         <Route path="client/tasks/new" element={<CreateTaskPage />} />
-        <Route path="tasks" element={<TasksPage />} />
         <Route path="dashboard" element={<DashboardPage />} />
         <Route path="profile" element={<ProfilePage />} />
         <Route path="verification">

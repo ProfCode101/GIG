@@ -18,6 +18,7 @@ from app.modules.jobs.api import router as jobs_router
 from app.modules.locations.api import router as locations_router
 from app.modules.profiles.api import router as profiles_router
 from app.modules.profiles.service import ProfileError
+from app.modules.worker_tasks.api import router as worker_tasks_router
 
 router = APIRouter()
 
@@ -50,6 +51,7 @@ app.add_exception_handler(AuthError, handle_auth_error)
 app.include_router(auth_router)
 app.add_exception_handler(ProfileError, handle_auth_error)
 app.include_router(profiles_router)
+app.include_router(worker_tasks_router)
 app.include_router(jobs_router)
 app.include_router(catalog_router)
 app.include_router(locations_router)
