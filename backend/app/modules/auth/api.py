@@ -12,15 +12,11 @@ from app.modules.auth.schemas import (
     ChangePasswordRequest,
     EmailOtpRequest,
     EmailOtpVerify,
-    ForgotPasswordRequest,
     LoginOut,
     LoginRequest,
     MessageOut,
     OtpSentOut,
-    PhoneOtpRequest,
-    PhoneOtpVerify,
     RegisterRequest,
-    ResetOtpVerify,
     ResetPasswordRequest,
     ResetTokenOut,
     TokenOut,
@@ -33,19 +29,6 @@ Database = Annotated[Session, Depends(get_db)]
 @router.post("/register", response_model=AccountOut, status_code=status.HTTP_201_CREATED)
 def register(data: RegisterRequest, db: Database):
     return service.register_user(db, data)
-
-
-@router.post("/phone/send-otp", response_model=MessageOut)
-def send_phone_otp(data: PhoneOtpRequest, request: Request, db: Database):
-    client_ip = request.client.host if request.client else None
-    service.send_phone_otp(db, data.phone, client_ip)
-    # Same answer whether or not the number exists, so nobody can probe for registered numbers
-    return MessageOut(message="If this number belongs to an unverified account, a code has been sent.")
-
-
-@router.post("/phone/verify-otp", response_model=AccountOut)
-def verify_phone_otp(data: PhoneOtpVerify, db: Database):
-    return service.verify_phone_otp(db, data.phone, data.code)
 
 
 @router.post("/login", response_model=LoginOut)
@@ -61,23 +44,6 @@ def me(user: CurrentUser, db: Database):
 
 
 # ---------- password reset ----------
-
-
-@router.post("/password/forgot", response_model=MessageOut)
-def forgot_password(data: ForgotPasswordRequest, request: Request, db: Database):
-    """Step 1: text a reset code to the account's verified phone."""
-    client_ip = request.client.host if request.client else None
-    service.request_password_reset(db, data.phone, client_ip)
-    # Same answer whether or not the number exists (or is rate-limited), so nobody can probe for accounts
-    return MessageOut(message="If this number belongs to an account, a reset code has been sent.")
-
-
-@router.post("/password/verify-otp", response_model=ResetTokenOut)
-def verify_reset_otp(data: ResetOtpVerify, request: Request, response: Response, db: Database):
-    """Step 2: swap a correct reset code for a short-lived, single-use reset token."""
-    client_ip = request.client.host if request.client else None
-    response.headers["Cache-Control"] = "no-store"  # the token is a secret
-    return service.verify_reset_otp(db, data.phone, data.code, client_ip)
 
 
 @router.post("/password/reset", response_model=MessageOut)

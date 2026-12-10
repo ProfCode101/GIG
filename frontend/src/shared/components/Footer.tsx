@@ -4,7 +4,7 @@ const columns = [
   {
     title: 'For clients',
     links: [
-      { to: '/client/tasks/new', label: 'Post a gig' },
+      { to: '/tasks/new', label: 'Post a gig' },
       { to: '/tasks', label: 'Browse categories' },
       { to: '/', label: 'How escrow works' },
     ],

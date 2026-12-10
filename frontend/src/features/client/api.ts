@@ -1,4 +1,5 @@
 import { apiGet, apiPost } from '../../shared/api/apiClient'
+import { fetchSkillCatalog } from '../profile'
 import type { CreatedTask, CreateTaskRequest, TaskArea, TaskCategory } from './types'
 
 export function getTaskPostingAccount(signal: AbortSignal) {
@@ -6,11 +7,12 @@ export function getTaskPostingAccount(signal: AbortSignal) {
 }
 
 export async function getTaskOptions(signal: AbortSignal) {
-  const [categories, areas] = await Promise.all([
+  const [categories, areas, skills] = await Promise.all([
     apiGet<TaskCategory[]>('/catalog/categories', signal),
     apiGet<TaskArea[]>('/locations/areas', signal),
+    fetchSkillCatalog(signal),
   ])
-  return { categories, areas }
+  return { categories, areas, skills }
 }
 
 export function createTask(request: CreateTaskRequest) {

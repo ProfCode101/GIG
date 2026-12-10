@@ -10,13 +10,14 @@ const buttonClass =
 
 function AccessMessage({ error }: { error: string }) {
   const isSignIn = error.includes('Please sign in')
+  const needsWorkerAccount = error.includes('Only workers')
   return (
     <div role="alert" className="rounded-2xl border border-[#d7e2de] bg-white p-6 sm:p-8">
-      <h2 className="text-xl font-semibold">{isSignIn ? 'Sign in to find work' : 'Worker verification required'}</h2>
+      <h2 className="text-xl font-semibold">{isSignIn ? 'Sign in to find work' : needsWorkerAccount ? 'Worker account required' : 'Worker verification required'}</h2>
       <p className="mt-2 max-w-2xl text-sm leading-relaxed text-[#526d65]">{error}</p>
       <div className="mt-5 flex flex-wrap gap-3">
-        <Link to={isSignIn ? '/auth' : '/verification'} className="inline-flex min-h-11 items-center rounded-xl bg-[#2bad80] px-5 text-sm font-semibold text-[#032f26] hover:bg-[#239f76]">
-          {isSignIn ? 'Sign in' : 'Continue verification'}
+        <Link to={isSignIn || needsWorkerAccount ? '/auth' : '/verification'} className="inline-flex min-h-11 items-center rounded-xl bg-[#2bad80] px-5 text-sm font-semibold text-[#032f26] hover:bg-[#239f76]">
+          {isSignIn ? 'Sign in' : needsWorkerAccount ? 'Switch accounts' : 'Continue verification'}
         </Link>
         {isSignIn && <Link to="/auth/register" className={buttonClass}>Create an account</Link>}
       </div>
@@ -27,7 +28,7 @@ function AccessMessage({ error }: { error: string }) {
 export function BrowseTasksPage() {
   const taskBrowser = useTaskBrowser()
   const [selectedTaskId, setSelectedTaskId] = useState<string | null>(null)
-  const accessBlocked = taskBrowser.error.includes('Please sign in') || taskBrowser.error.includes('verified Worker account')
+  const accessBlocked = /Please sign in|identity must be verified|Only workers/i.test(taskBrowser.error)
   const currentPage = Math.floor(taskBrowser.offset / taskBrowser.pageSize) + 1
 
   return (

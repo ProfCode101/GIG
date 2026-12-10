@@ -15,6 +15,7 @@ Database = Annotated[Session, Depends(get_db)]
 
 @router.post("", status_code=status.HTTP_201_CREATED)
 def create_job(data: JobCreate, user: CurrentUser, db: Database) -> JobRead:
+    # TODO: Require full identity verification for posting once the demo flow is retired.
     return service.create_job(db, user.id, data)
 
 

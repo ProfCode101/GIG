@@ -91,7 +91,6 @@ def _to_profile(db: Session, user: User) -> ProfileOut:
         email=user.email,
         email_verified=user.email_verified_at is not None,
         mobile=user.mobile_e164,
-        mobile_verified=user.mobile_verified_at is not None,
         roles=roles,
         verified=user.verification_status == "verified",
         photo_url=None,

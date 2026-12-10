@@ -1,6 +1,6 @@
 import { ApiError, apiGet, apiPost, apiPostForm, errorMessage } from '../../shared/api/apiClient'
 import type { SendCodeResult } from '../auth/types';
-import type { AnalyzedCard, FaceCheckResult, VerificationStatusResponse } from './types'
+import type { AnalyzedCard, ConfirmNidRequest, FaceCheckResult, VerificationStatusResponse } from './types'
 
 type OtpSentResponse = { message: string; expires_in: number; resend_after: number }
 
@@ -8,6 +8,10 @@ export function analyzeNationalId(image: File, signal?: AbortSignal): Promise<An
   const body = new FormData()
   body.append('image', image)
   return apiPostForm('/verification/analyze', body, signal)
+}
+
+export function confirmNid(details: ConfirmNidRequest, signal?: AbortSignal) {
+  return apiPost<{ submission_id: string }>('/verification/confirm_nid', details, signal)
 }
 
 export async function submitFaceCheck(

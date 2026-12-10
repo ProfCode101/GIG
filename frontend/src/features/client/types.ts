@@ -1,3 +1,5 @@
+import type { Skill } from '../profile'
+
 export type TaskCategory = {
   id: number
   parent_id: number | null
@@ -12,6 +14,7 @@ export type TaskArea = {
 export type TaskOptions = {
   categories: TaskCategory[]
   areas: TaskArea[]
+  skills: Skill[]
 }
 
 export type TaskDurationUnit = 'hours' | 'days' | 'weeks' | 'months'
@@ -26,6 +29,7 @@ export type CreateTaskRequest = {
   deadline_at: string
   is_remote: boolean
   area_id: number | null
+  skill_ids: number[]
 }
 
 export type CreatedTask = {

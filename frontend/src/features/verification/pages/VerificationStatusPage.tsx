@@ -1,4 +1,5 @@
 import { Link } from 'react-router'
+import { useAccountSession } from '../../auth'
 import { verificationButton } from '../components/VerificationFrame'
 import { VerificationStatusCard } from '../components/VerificationStatusCard'
 import { VerificationStatusChecklist } from '../components/VerificationStatusChecklist'
@@ -18,6 +19,7 @@ const failureMessages: Record<VerificationFailure, string> = {
 }
 
 export function VerificationStatusPage() {
+  const { session } = useAccountSession()
   const { card, progress } = useNationalIdDraft()
   if (!progress) return null
   const { status: result } = progress
@@ -29,8 +31,8 @@ export function VerificationStatusPage() {
   const profileName = card?.submission_id === result.submission_id ? card?.full_name?.trim() : null
   const reviewChecklist = [
     result.email_verified && 'Email address confirmed',
-    result.phone_verified && 'Phone number confirmed',
     result.nid_status === 'ocr_only' && 'National ID analyzed',
+    result.nid_confirmed && 'National ID details confirmed',
     result.face_matched === true && 'Face matched with ID',
     result.liveliness_passed === true && 'Movement check complete',
   ].filter((item): item is string => Boolean(item))
@@ -75,9 +77,7 @@ export function VerificationStatusPage() {
                   ? 'Verify your email address to continue.'
                   : result.nid_status === 'not_submitted'
                     ? 'Upload your national ID to start verification.'
-                    : !result.phone_verified
-                      ? 'Confirm your phone number to complete demo verification.'
-                      : 'Check back here for the latest verification status.'}
+                    : 'Check back here for the latest verification status.'}
               </p>
             </div>
           )}
@@ -90,10 +90,12 @@ export function VerificationStatusPage() {
         </Link>
       )}
       <div className="mt-5 grid gap-5 text-center">
-        <Link to="/tasks" className={verificationButton}>
-          {verified && <span aria-hidden="true">→</span>}
-          {verified ? 'Find your first project' : 'Explore available jobs'}
-        </Link>
+        {verified && session.status === 'authenticated' && (
+          <>
+            {session.account.roles.includes('worker') && <Link to="/tasks" className={verificationButton}>Find work</Link>}
+            {session.account.roles.includes('client') && <Link to="/tasks/new" className={verificationButton}>Post a job</Link>}
+          </>
+        )}
         <Link to="/" className="inline-flex min-h-12 items-center justify-center rounded-xl border border-[#d7e2de] px-4 py-3 text-sm font-semibold hover:bg-[#f2f6f5]">
           Back to home
         </Link>

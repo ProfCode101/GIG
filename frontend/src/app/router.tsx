@@ -40,7 +40,6 @@ export function AppRoutes() {
           <Route index element={<AuthPage />} />
           <Route path="register" element={<RegisterPage />} />
           <Route path="verify-email" element={<VerifyEmailPage />} />
-          <Route path="verify-phone" element={<Navigate to="/auth/verify-email" replace />} />
           <Route path="forgot-password" element={<PasswordResetRoutes />}>
             <Route index element={<ForgotPasswordPage />} />
             <Route path="verify" element={<CheckInboxPage />} />
@@ -53,7 +52,8 @@ export function AppRoutes() {
         </Route>
         <Route path="tasks" element={<BrowseTasksPage />} />
         <Route path="offers" element={<OffersPage />} />
-        <Route path="client/tasks/new" element={<CreateTaskPage />} />
+        <Route path="tasks/new" element={<CreateTaskPage />} />
+        <Route path="client/tasks/new" element={<Navigate to="/tasks/new" replace />} />
         <Route path="dashboard" element={<DashboardPage />} />
         <Route path="profile" element={<ProfilePage />} />
         <Route path="verification">

@@ -1,6 +1,5 @@
 export type NationalIdDraft = {
   front: File | null
-  back: File | null
 }
 
 export type VerificationStatus = 'pending' | 'failed' | 'succeeded'
@@ -30,6 +29,15 @@ export type AnalyzedCard = {
   ocr_text: string
 }
 
+export type ConfirmNidRequest = {
+  submission_id: string
+  nid_number: string
+  full_name: string
+  date_of_birth: string
+  father_name: string | null
+  mother_name: string | null
+}
+
 export type FaceCheckResult = {
   matched: boolean
   score: number
@@ -38,9 +46,9 @@ export type FaceCheckResult = {
 
 export type VerificationStatusResponse = {
   submission_id: string | null
-  phone_verified: boolean
   email_verified: boolean
   nid_status: 'not_submitted' | 'ocr_only' | 'invalid'
+  nid_confirmed: boolean
   face_matched: boolean | null
   liveliness_passed: boolean | null
   demo_verified: boolean
