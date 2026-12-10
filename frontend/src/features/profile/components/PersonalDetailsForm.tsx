@@ -115,7 +115,7 @@ export function PersonalDetailsForm({ profile, divisions, onSaved }: PersonalDet
           type="tel"
           value={profile.mobile}
           readOnly
-          hint={profile.mobileVerified ? 'Verified · can’t be changed.' : 'Not verified yet · can’t be changed here.'}
+          hint="This contact number can’t be changed here."
           inputClassName="bg-[#f2f6f5] text-[#526d65]"
         />
       </div>

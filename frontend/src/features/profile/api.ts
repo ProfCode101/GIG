@@ -16,7 +16,6 @@ type ProfileResponse = {
   email: string | null
   email_verified: boolean
   mobile: string | null
-  mobile_verified: boolean
   roles: Profile['roles']
   verified: boolean
   photo_url: string | null
@@ -35,7 +34,6 @@ function toProfile(reply: ProfileResponse): Profile {
     email: reply.email ?? '',
     emailVerified: reply.email_verified,
     mobile: reply.mobile ?? '',
-    mobileVerified: reply.mobile_verified,
     roles: reply.roles,
     verified: reply.verified,
     photoUrl: reply.photo_url,
@@ -52,8 +50,8 @@ export async function fetchProfile(): Promise<Profile> {
   return toProfile(await apiGet<ProfileResponse>('/profile/me'))
 }
 
-export async function fetchSkillCatalog(): Promise<Skill[]> {
-  return apiGet<Skill[]>('/catalog/skills')
+export async function fetchSkillCatalog(signal?: AbortSignal): Promise<Skill[]> {
+  return apiGet<Skill[]>('/catalog/skills', signal)
 }
 
 export async function fetchDivisions(): Promise<Division[]> {

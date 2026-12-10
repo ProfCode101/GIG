@@ -15,7 +15,6 @@ export type Account = {
   email: string | null
   phone: string | null
   status: string
-  phone_verified_at: string | null
   email_verified_at: string | null
   roles: UserRole[]
 }

@@ -58,9 +58,9 @@ def decode_access_token(token: str) -> tuple[UUID, int] | None:
     except (JWTError, KeyError, TypeError, ValueError):
         return None
 
-def hash_otp_code(phone: str, purpose: str, code: str) -> bytes:
+def hash_otp_code(identifier: str, purpose: str, code: str) -> bytes:
     """Scramble an OTP code so the database never stores the real one."""
-    message = f"{purpose}:{phone}:{code}".encode("utf-8")
+    message = f"{purpose}:{identifier}:{code}".encode("utf-8")
     return hmac.new(_secret_key().encode("utf-8"), message, hashlib.sha256).digest()
 
 def hash_reset_token(token: str) -> bytes:

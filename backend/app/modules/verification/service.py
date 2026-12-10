@@ -9,7 +9,13 @@ from tempfile import TemporaryDirectory
 from threading import Lock, Timer
 from uuid import UUID, uuid4
 
-from app.modules.verification.schema import FaceComparison, NidStatus, VerificationFailure, VerificationStatus
+from cryptography.fernet import Fernet
+from sqlalchemy import func
+from sqlalchemy.dialects.postgresql import insert
+from sqlalchemy.orm import Session
+
+from app.modules.verification.models import ConfirmedNid
+from app.modules.verification.schema import ConfirmNidInput, FaceComparison, NidStatus, VerificationFailure, VerificationStatus
 
 MAX_IMAGE_BYTES = 5 * 1024 * 1024
 FACE_THRESHOLD = 0.363
@@ -58,6 +64,7 @@ class Submission:
     id: UUID
     expires_at: datetime
     nid_status: NidStatus
+    nid_confirmed: bool = False
     face_matched: bool | None = None
     liveliness_passed: bool | None = None
     face_revision: int = 0
@@ -118,12 +125,22 @@ class VerificationStore:
             attempt.timer.start()
             return attempt.id
 
+    def confirm_nid(self, db: Session, user_id: UUID, data: ConfirmNidInput) -> None:
+        with self._lock:
+            attempt = self._require(user_id, data.submission_id)
+            if attempt.nid_status != "ocr_only":
+                raise SubmissionConflict("Analyze a valid NID image before confirming its details.")
+            save_confirmed_nid(db, user_id, data)
+            attempt.nid_confirmed = True
+
     def begin_face(self, user_id: UUID, submission_id: UUID) -> tuple[bytes, int]:
         with self._lock:
             attempt = self._require(user_id, submission_id)
             image = self._portrait(user_id)
             if not image.is_file():
                 raise SubmissionConflict("Portrait was removed. Analyze the card again.")
+            if not attempt.nid_confirmed:
+                raise SubmissionConflict("Confirm your NID details before the face check.")
             attempt.face_revision += 1
             attempt.face_matched = attempt.liveliness_passed = None
             return image.read_bytes(), attempt.face_revision
@@ -146,15 +163,22 @@ class VerificationStore:
                 raise SubmissionConflict("A successful face check is required first")
             attempt.liveliness_passed = passed
 
+    @staticmethod
+    def _demo_verified(attempt: Submission | None, email_verified: bool) -> bool:
+        return bool(email_verified and attempt and attempt.face_matched and attempt.liveliness_passed)
+
+    def is_demo_verified(self, user_id: UUID, *, email_verified: bool) -> bool:
+        with self._lock:
+            self._expire(datetime.now(timezone.utc))
+            return self._demo_verified(self._submissions.get(user_id), email_verified)
+
     def status(
-        self, user_id: UUID, *, phone_verified: bool, email_verified: bool, account_verified: bool
+        self, user_id: UUID, *, email_verified: bool, account_verified: bool
     ) -> VerificationStatus:
         with self._lock:
             self._expire(datetime.now(timezone.utc))
             attempt = self._submissions.get(user_id)
-            demo_verified = bool(
-                phone_verified and attempt and attempt.face_matched and attempt.liveliness_passed
-            )
+            demo_verified = self._demo_verified(attempt, email_verified)
             succeeded = account_verified or demo_verified
             if succeeded:
                 self._portrait(user_id).unlink(missing_ok=True)
@@ -170,9 +194,9 @@ class VerificationStore:
 
             return VerificationStatus(
                 submission_id=attempt.id if attempt else None,
-                phone_verified=phone_verified,
                 email_verified=email_verified,
                 nid_status=attempt.nid_status if attempt else "not_submitted",
+                nid_confirmed=bool(attempt and attempt.nid_confirmed),
                 face_matched=attempt.face_matched if attempt else None,
                 liveliness_passed=attempt.liveliness_passed if attempt else None,
                 demo_verified=demo_verified,
@@ -180,6 +204,33 @@ class VerificationStore:
                 status="succeeded" if succeeded else "failed" if reasons else "pending",
                 fail_reasons=reasons,
             )
+
+
+verification_store = VerificationStore()
+
+
+def save_confirmed_nid(db: Session, user_id: UUID, data: ConfirmNidInput) -> None:
+    key = getenv("NID_DATA_ENCRYPTION_KEY")
+    try:
+        cipher = Fernet((key or "").encode())
+    except ValueError as exc:
+        raise ProcessorUnavailable("NID details storage is not configured.") from exc
+
+    details = data.model_dump_json(exclude={"submission_id"}).encode()
+    statement = insert(ConfirmedNid).values(
+        user_id=user_id,
+        submission_id=data.submission_id,
+        details_encrypted=cipher.encrypt(details),
+    )
+    db.execute(statement.on_conflict_do_update(
+        index_elements=[ConfirmedNid.user_id],
+        set_={
+            "submission_id": statement.excluded.submission_id,
+            "details_encrypted": statement.excluded.details_encrypted,
+            "updated_at": func.now(),
+        },
+    ))
+    db.commit()
 
 
 def decode_image(payload: bytes):

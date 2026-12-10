@@ -81,21 +81,8 @@ class AccountOut(BaseModel):
     email: str | None
     phone: str | None
     status: str
-    phone_verified_at: datetime | None
     email_verified_at: datetime | None = None
     roles: list[str]
-
-class PhoneOtpRequest(BaseModel):
-    model_config = ConfigDict(extra="forbid")
-
-    phone: Phone
-
-
-class PhoneOtpVerify(BaseModel):
-    model_config = ConfigDict(extra="forbid")
-
-    phone: Phone
-    code: OtpCode
 
 
 class MessageOut(BaseModel):
@@ -116,19 +103,6 @@ class LoginOut(BaseModel):
 
 
 # ---------- password reset ----------
-
-
-class ForgotPasswordRequest(BaseModel):
-    model_config = ConfigDict(extra="forbid")
-
-    phone: Phone
-
-
-class ResetOtpVerify(BaseModel):
-    model_config = ConfigDict(extra="forbid")
-
-    phone: Phone
-    code: OtpCode
 
 
 class ResetTokenOut(BaseModel):
