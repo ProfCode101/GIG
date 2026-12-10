@@ -12,10 +12,10 @@ const prompts = [
 export function FaceCheckPage() {
   const { card, progress } = useNationalIdDraft()
   const submissionId = progress?.status.submission_id
-  if (!submissionId) {
+  if (!submissionId || !progress?.status.nid_confirmed) {
     return (
       <VerificationFrame step={3} title="One last friendly face check.">
-        <p className="mt-3 text-sm text-[#526d65]">Analyze your national ID before starting a face check.</p>
+        <p className="mt-3 text-sm text-[#526d65]">Upload and confirm your national ID before starting a face check.</p>
         <Link to="/verification/national-id" className={`mt-5 w-full ${verificationButton}`}>Go to ID upload</Link>
       </VerificationFrame>
     )

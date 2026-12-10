@@ -38,11 +38,9 @@ export function NationalIdUploadPage() {
         Choose the front of your national identity card with the portrait and all four corners visible.
       </p>
       <form className="mt-5" onSubmit={handleSubmit}>
-        <fieldset disabled={busy} className="grid gap-5 sm:grid-cols-2 sm:gap-x-6">
-          <IdFileInput side="Front" file={draft.front} onSelect={(front) => updateDraft({ front })} />
-          <IdFileInput side="Back" file={draft.back} onSelect={(back) => updateDraft({ back })} />
+        <fieldset disabled={busy} className="w-full">
+          <IdFileInput file={draft.front} onSelect={(front) => updateDraft({ front })} />
         </fieldset>
-        <p className="mt-2 text-xs text-[#526d65]">The back is optional and stays in this tab. The API analyzes the front image.</p>
 
         <h3 className="mt-5 text-sm font-semibold">For a smooth verification</h3>
         <ul className="mt-4 space-y-4 text-xs text-[#526d65]">

@@ -22,7 +22,7 @@ export function NationalIdRoutes() {
 
 function VerificationFlow({ token }: { token: string | null }) {
   const { pathname, search, key } = useLocation()
-  const [draft, setDraft] = useState<NationalIdDraft>({ front: null, back: null })
+  const [draft, setDraft] = useState<NationalIdDraft>({ front: null })
   const [card, setCard] = useState<AnalyzedCard | null>(null)
   const [request, setRequest] = useState<ProgressRequest | null>(null)
   const [attempt, setAttempt] = useState(0)

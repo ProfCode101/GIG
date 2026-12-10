@@ -5,15 +5,17 @@ from uuid import UUID
 
 from fastapi import APIRouter, Depends, File, Form, HTTPException, Response, UploadFile
 
+from sqlalchemy.orm import Session
+
+from app.core.database import get_db
 from app.modules.auth.dependencies import CurrentUser
 from app.modules.users.models import User
 from app.modules.verification import service
 from app.modules.verification.schema import (
-    AnalyzedCard, FaceCheck, LivelinessInput, LivelinessResult, VerificationStatus,
+    AnalyzedCard, ConfirmNidInput, ConfirmNidResult, FaceCheck, LivelinessInput, LivelinessResult, VerificationStatus,
 )
 
 router = APIRouter(prefix="/verification", tags=["Verification"])
-store = service.VerificationStore()
 
 
 def verification_user(user: CurrentUser) -> User:
@@ -23,6 +25,7 @@ def verification_user(user: CurrentUser) -> User:
 
 
 VerificationUser = Annotated[User, Depends(verification_user)]
+Database = Annotated[Session, Depends(get_db)]
 
 
 @contextmanager
@@ -57,10 +60,17 @@ def analyze(
         try:
             scanned, portrait = service.analyze_card(read_image(image))
         except (service.InvalidImage, service.InvalidDocument):
-            store.start(user.id, portrait=None)
+            service.verification_store.start(user.id, portrait=None)
             raise
-        submission_id = store.start(user.id, portrait)
+        submission_id = service.verification_store.start(user.id, portrait)
     return AnalyzedCard(**scanned, submission_id=submission_id)
+
+
+@router.post("/confirm_nid", response_model=ConfirmNidResult)
+def confirm_nid(data: ConfirmNidInput, user: VerificationUser, db: Database) -> ConfirmNidResult:
+    with verification_errors():
+        service.verification_store.confirm_nid(db, user.id, data)
+    return ConfirmNidResult(submission_id=data.submission_id)
 
 
 @router.post("/face_check", response_model=FaceCheck)
@@ -71,25 +81,24 @@ def face_check(
 ) -> FaceCheck:
     with verification_errors():
         selfie = read_image(photo)
-        portrait, revision = store.begin_face(user.id, submission_id)
+        portrait, revision = service.verification_store.begin_face(user.id, submission_id)
         result = service.compare_faces(portrait, selfie)
-        store.save_face(user.id, submission_id, revision, result.matched)
+        service.verification_store.save_face(user.id, submission_id, revision, result.matched)
     return FaceCheck(matched=result.matched, score=result.score, face_revision=revision)
 
 
 @router.post("/liveliness", response_model=LivelinessResult)
 def liveliness(user: VerificationUser, data: LivelinessInput) -> LivelinessResult:
     with verification_errors():
-        store.save_liveliness(user.id, data.submission_id, data.face_revision, data.passed)
+        service.verification_store.save_liveliness(user.id, data.submission_id, data.face_revision, data.passed)
     return LivelinessResult(passed=data.passed)
 
 
 @router.get("/status", response_model=VerificationStatus)
 def verification_status(user: VerificationUser, response: Response) -> VerificationStatus:
     response.headers["Cache-Control"] = "no-store"
-    return store.status(
+    return service.verification_store.status(
         user.id,
-        phone_verified=user.mobile_verified_at is not None,
         email_verified=user.email_verified_at is not None,
         account_verified=user.verification_status == "verified",
     )

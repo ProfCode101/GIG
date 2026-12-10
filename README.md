@@ -21,7 +21,7 @@ Built as a **CSE471: System Analysis and Design** course project (Group 02, Sect
 
 ## Core Features
 
-- **Verified users only** — Phone OTP + NID/passport and selfie face-match; only verified users can post or apply.
+- **Verified users only** — Email OTP for account activation, with NID and selfie face matching for identity verification.
 - **Post & apply** — Clients post gigs with category, description, location, date/time, duration, and fixed budget. Workers browse, filter, and apply (and withdraw before acceptance).
 - **Escrow payments** — Client pays upfront; funds release to the worker (minus commission) only after completion is confirmed.
 - **In-app chat** — Contact details and exact addresses stay hidden until acceptance.
@@ -35,7 +35,7 @@ Built as a **CSE471: System Analysis and Design** course project (Group 02, Sect
 | Frontend | React + TypeScript, TailwindCSS |
 | Backend | FastAPI (REST API) |
 | Database | PostgreSQL (SQLAlchemy ORM, Alembic migrations) |
-| Auth | JWT tokens, password hashing, phone OTP |
+| Auth | JWT tokens, password hashing, email OTP |
 | Deployment | Docker, AWS |
 
 ## Hosting

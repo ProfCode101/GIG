@@ -124,3 +124,14 @@ class IdentityVerification(Base):
     selfie_file: Mapped[IdentityFile] = relationship(foreign_keys=[selfie_file_id])
     flag_duplicate_of_user: Mapped[User | None] = relationship(foreign_keys=[flag_duplicate_of_user_id])
     reviewer: Mapped[User | None] = relationship(foreign_keys=[reviewed_by])
+
+
+class ConfirmedNid(Base):
+    """Latest user-confirmed NID fields, encrypted together at rest."""
+
+    __tablename__ = "confirmed_nids"
+
+    user_id: Mapped[UUID] = mapped_column(Uuid, ForeignKey("users.id", ondelete="CASCADE"), primary_key=True)
+    submission_id: Mapped[UUID] = mapped_column(Uuid)
+    details_encrypted: Mapped[bytes] = mapped_column(LargeBinary)
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=text("now()"))

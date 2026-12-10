@@ -20,9 +20,10 @@ export function getVerificationDestination(
   if (status.face_matched === true && status.liveliness_passed === true) return routes.status
   if (path === routes.nationalId && replacingId) return routes.nationalId
   const hasAnalyzedId = status.nid_status === 'ocr_only' && Boolean(status.submission_id)
-  if (status.status === 'failed' && !(path === routes.faceCheck && hasAnalyzedId)) return routes.status
+  if (status.status === 'failed' && !(path === routes.faceCheck && hasAnalyzedId && status.nid_confirmed)) return routes.status
   if (!hasAnalyzedId) return routes.nationalId
-  if (path === routes.review && hasReview) return routes.review
+  if (hasReview && (!status.nid_confirmed || path === routes.review)) return routes.review
+  if (!status.nid_confirmed) return routes.nationalId
 
   return routes.faceCheck
 }
