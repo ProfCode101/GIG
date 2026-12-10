@@ -6,7 +6,7 @@ from sqlalchemy.orm import Session
 
 from app.core.database import get_db
 from app.modules.worker_tasks import service
-from app.modules.worker_tasks.dependencies import VerifiedWorker
+from app.modules.worker_tasks.dependencies import BrowsingWorker, VerifiedWorker
 from app.modules.worker_tasks.schemas import (
     ApplicationListOut,
     ApplicationOut,
@@ -21,7 +21,7 @@ Database = Annotated[Session, Depends(get_db)]
 
 @router.get("/tasks", response_model=TaskListOut)
 def browse_tasks(
-    worker: VerifiedWorker,
+    worker: BrowsingWorker,
     db: Database,
     q: Annotated[str | None, Query(max_length=100, description="Search in title and description")] = None,
     category_id: int | None = None,
@@ -52,7 +52,7 @@ def browse_tasks(
 
 
 @router.get("/tasks/{job_id}", response_model=TaskDetail)
-def view_task(job_id: UUID, worker: VerifiedWorker, db: Database):
+def view_task(job_id: UUID, worker: BrowsingWorker, db: Database):
     """The full details of one open task."""
     return service.task_detail(db, worker.id, job_id)
 

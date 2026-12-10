@@ -15,6 +15,7 @@ Budget = Annotated[int, Field(
     le=9_223_372_036_854_775_807 // POISHA_PER_TAKA,
     description="Task budget in whole Bangladeshi taka",
 )]
+JobSkillIds = Annotated[list[PositiveInt], Field(max_length=5)]
 DurationUnit = Literal["hours", "days", "weeks", "months"]
 
 
@@ -30,6 +31,7 @@ class JobCreate(BaseModel):
     deadline_at: AwareDatetime
     is_remote: bool = True
     area_id: PositiveInt | None = None
+    skill_ids: JobSkillIds = Field(default_factory=list)
 
 
 class JobUpdate(BaseModel):
@@ -44,6 +46,8 @@ class JobUpdate(BaseModel):
     deadline_at: AwareDatetime | None = None
     is_remote: bool | None = None
     area_id: PositiveInt | None = None
+
+    skill_ids: JobSkillIds | None = None
 
     @model_validator(mode="after")
     def check_nulls(self) -> "JobUpdate":
@@ -69,6 +73,7 @@ class JobRead(BaseModel):
     area_id: int | None
     district_id: int | None
     division_id: int | None
+    skill_ids: list[int]
     status: str
     created_at: datetime
     updated_at: datetime

@@ -4,7 +4,7 @@ import { CreateTaskForm } from '../components/CreateTaskForm'
 import { useCreateTask, useTaskSetup } from '../hooks'
 
 function SignInLink() {
-  return <Link to="/auth" state={{ returnTo: '/client/tasks/new' }} className="font-semibold text-[#12684f] underline underline-offset-4">Sign in</Link>
+  return <Link to="/auth" state={{ returnTo: '/tasks/new' }} className="font-semibold text-[#12684f] underline underline-offset-4">Sign in</Link>
 }
 
 export function CreateTaskPage() {
@@ -17,7 +17,7 @@ export function CreateTaskPage() {
     <section className={showForm ? '' : 'mx-auto max-w-[720px] rounded-2xl border border-[#d7e2de] bg-white p-5 sm:p-8 lg:p-10'}>
       {showForm && <p className="mb-3 text-[11px] font-semibold uppercase text-[#526d65]">Client workspace / New project</p>}
       <h1 className="text-3xl leading-tight font-semibold tracking-tight sm:text-4xl">
-        {post.status === 'created' ? 'Task created' : showForm ? 'Let’s bring your idea to life.' : 'Post a job'}
+        {post.status === 'created' ? 'Task created' : 'Lets Get it Done'}
       </h1>
 
       {state.status === 'loading' && <p role="status" className="mt-3 text-sm text-[#526d65]">Loading task options…</p>}

@@ -2,6 +2,7 @@ import { useState } from 'react'
 import type { FormEvent, ReactNode } from 'react'
 import { TextField } from '../../../shared/components/TextField'
 import type { CreateTaskRequest, TaskDurationUnit, TaskOptions } from '../types'
+import { TaskSkillFields } from './TaskSkillFields'
 import { TaskLocationFields } from './TaskLocationFields'
 import { TaskPostingSummary } from './TaskPostingSummary'
 
@@ -14,22 +15,34 @@ type CreateTaskFormProps = TaskOptions & {
   onSubmit: (request: CreateTaskRequest) => void
 }
 
-export function CreateTaskForm({ categories, areas, busy, feedback, onSubmit }: CreateTaskFormProps) {
+export function CreateTaskForm({ categories, areas, skills, busy, feedback, onSubmit }: CreateTaskFormProps) {
   const [title, setTitle] = useState('')
+  const [skillIds, setSkillIds] = useState<number[]>([])
+  const selectedSkills = skills.filter(({ id }) => skillIds.includes(id))
+  const [description, setDescription] = useState('')
+  const [categoryId, setCategoryId] = useState('')
+  const [areaId, setAreaId] = useState('')
+  const [duration, setDuration] = useState('')
+  const [durationUnit, setDurationUnit] = useState<TaskDurationUnit>('days')
   const [deadline, setDeadline] = useState('')
   const [budget, setBudget] = useState('')
   const [isRemote, setIsRemote] = useState(true)
   const [error, setError] = useState('')
   const categoryNames = new Map(categories.map(({ id, name_en }) => [id, name_en]))
+  const categoryOptions = categories.map(({ id, name_en, parent_id }) => {
+    const parent = parent_id === null ? undefined : categoryNames.get(parent_id)
+    return { id, label: parent ? `${parent} › ${name_en}` : name_en }
+  })
+  const selectedCategory = categoryOptions.find(({ id }) => String(id) === categoryId)
+  const selectedArea = areas.find(({ id }) => String(id) === areaId)
 
   function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
-    const fields = new FormData(event.currentTarget)
     const jobTitle = title.trim()
-    const description = String(fields.get('description') ?? '').trim()
+    const jobDescription = description.trim()
     const applicationDeadline = new Date(deadline)
 
-    if (!jobTitle || !description) {
+    if (!jobTitle || !jobDescription) {
       setError('Enter a task title and description.')
       return
     }
@@ -41,14 +54,15 @@ export function CreateTaskForm({ categories, areas, busy, feedback, onSubmit }: 
     setError('')
     onSubmit({
       title: jobTitle,
-      description,
-      category_id: Number(fields.get('category_id')),
+      description: jobDescription,
+      category_id: Number(categoryId),
       budget_tk: Number(budget),
-      duration_value: Number(fields.get('duration_value')),
-      duration_unit: fields.get('duration_unit') as TaskDurationUnit,
+      duration_value: Number(duration),
+      duration_unit: durationUnit,
       deadline_at: applicationDeadline.toISOString(),
       is_remote: isRemote,
-      area_id: isRemote ? null : Number(fields.get('area_id')),
+      area_id: isRemote ? null : Number(areaId),
+      skill_ids: skillIds,
     })
   }
 
@@ -60,19 +74,17 @@ export function CreateTaskForm({ categories, areas, busy, feedback, onSubmit }: 
           <TextField id="task-title" name="title" label="Job title" placeholder="e.g. Brand identity for a coffee studio" hint="Be specific about the work you need." value={title} onChange={(event) => setTitle(event.target.value)} maxLength={150} required />
           <label className="block text-sm font-semibold">
             Category
-            <select className={`h-[50px] ${inputStyle}`} name="category_id" defaultValue="" required>
+            <select className={`h-[50px] ${inputStyle}`} name="category_id" value={categoryId} onChange={(event) => setCategoryId(event.target.value)} required>
               <option value="" disabled>Choose a category</option>
-              {categories.map((category) => {
-                const parent = category.parent_id === null ? undefined : categoryNames.get(category.parent_id)
-                return <option key={category.id} value={category.id}>{parent ? `${parent} › ${category.name_en}` : category.name_en}</option>
-              })}
+              {categoryOptions.map(({ id, label }) => <option key={id} value={id}>{label}</option>)}
             </select>
           </label>
           <label className="block text-sm font-semibold">
             Project description
-            <textarea className={`min-h-32 resize-y py-3 ${inputStyle}`} name="description" placeholder="Describe the work and what you expect to receive." rows={4} maxLength={5000} required />
+            <textarea className={`min-h-32 resize-y py-3 ${inputStyle}`} name="description" value={description} onChange={(event) => setDescription(event.target.value)} placeholder="Describe the work and what you expect to receive." rows={4} maxLength={5000} required />
           </label>
-          <TaskLocationFields areas={areas} isRemote={isRemote} onLocationChange={setIsRemote} />
+          <TaskSkillFields skills={skills} selected={selectedSkills} onChange={setSkillIds} />
+          <TaskLocationFields areas={areas} isRemote={isRemote} onLocationChange={setIsRemote} areaId={areaId} onAreaChange={setAreaId} />
         </section>
 
         <section aria-labelledby="task-budget-heading" className={panelStyle}>
@@ -102,10 +114,10 @@ export function CreateTaskForm({ categories, areas, busy, feedback, onSubmit }: 
               required
             />
             <div className="grid grid-cols-2 gap-2 sm:col-span-2 xl:col-span-1">
-              <TextField id="task-duration" name="duration_value" label="Duration" type="number" min={1} max={2147483647} step={1} placeholder="e.g. 5" required />
+              <TextField id="task-duration" name="duration_value" label="Duration" value={duration} onChange={(event) => setDuration(event.target.value)} type="number" min={1} max={2147483647} step={1} placeholder="e.g. 5" required />
               <label className="block text-sm font-semibold">
                 Unit
-                <select name="duration_unit" className={`h-[50px] ${inputStyle}`} defaultValue="days">
+                <select name="duration_unit" className={`h-[50px] ${inputStyle}`} value={durationUnit} onChange={(event) => setDurationUnit(event.target.value as TaskDurationUnit)}>
                   <option value="hours">Hours</option>
                   <option value="days">Days</option>
                   <option value="weeks">Weeks</option>
@@ -119,6 +131,11 @@ export function CreateTaskForm({ categories, areas, busy, feedback, onSubmit }: 
 
       <TaskPostingSummary
         title={title}
+        description={description}
+        skills={selectedSkills}
+        category={selectedCategory?.label}
+        location={isRemote ? 'Remote' : selectedArea ? `On-site · ${selectedArea.name_en}` : 'On-site'}
+        duration={duration ? `${duration} ${Number(duration) === 1 ? durationUnit.slice(0, -1) : durationUnit}` : undefined}
         deadline={deadline}
         budget={budget}
         busy={busy}

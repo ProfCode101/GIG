@@ -25,7 +25,7 @@ export function DashboardPage() {
           <p className="mt-3 text-[#526d65]">Welcome, {session.account.full_name}.</p>
           <div className="mt-5 flex flex-wrap gap-4 text-sm font-semibold text-[#12684f]">
             <Link to="/profile" className="underline">View your profile</Link>
-            {session.account.roles.includes('client') && <Link to="/client/tasks/new" className="underline">Post a gig</Link>}
+            {session.account.roles.includes('client') && <Link to="/tasks/new" className="underline">Post a gig</Link>}
             {session.account.roles.includes('worker') && <Link to="/tasks" className="underline">Find work</Link>}
           </div>
         </>

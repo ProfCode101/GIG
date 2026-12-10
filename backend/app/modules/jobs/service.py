@@ -3,10 +3,10 @@ from uuid import UUID
 
 from fastapi import HTTPException
 from sqlalchemy import select, text
-from sqlalchemy.orm import Session
+from sqlalchemy.orm import Session, selectinload
 
-from app.modules.catalog.models import Category
-from app.modules.jobs.models import POISHA_PER_TAKA, Job
+from app.modules.catalog.models import Category, Skill
+from app.modules.jobs.models import POISHA_PER_TAKA, Job, JobSkill
 from app.modules.jobs.schemas import JobCreate, JobRead, JobUpdate
 from app.modules.locations.models import Area, District
 from app.modules.payments.models import Escrow
@@ -50,6 +50,16 @@ def _validate_category(db: Session, category_id: int) -> None:
         raise HTTPException(422, "Choose an active job category")
 
 
+def _validate_skills(db: Session, skill_ids: list[int]) -> None:
+    if not skill_ids:
+        return
+    if len(set(skill_ids)) != len(skill_ids):
+        raise HTTPException(422, "Select each skill only once")
+    active_ids = set(db.scalars(select(Skill.id).where(Skill.id.in_(skill_ids), Skill.is_active.is_(True))))
+    if active_ids != set(skill_ids):
+        raise HTTPException(422, "Choose active skills from the skill catalog")
+
+
 def _location(db: Session, is_remote: bool, area_id: int | None) -> tuple[int | None, int | None, int | None]:
     if is_remote:
         if area_id is not None:
@@ -84,7 +94,7 @@ def _hire_by(deadline: datetime, settings: dict[str, int], now: datetime) -> dat
 
 
 def _visible_jobs():
-    return select(Job).where(Job.deleted_at.is_(None))
+    return select(Job).options(selectinload(Job.skill_links)).where(Job.deleted_at.is_(None))
 
 
 def list_jobs(db: Session, *, limit: int, offset: int) -> list[Job]:
@@ -122,14 +132,16 @@ def create_job(db: Session, user_id: UUID, data: JobCreate) -> JobRead:
     _require_client(db, user_id)
     settings = _settings(db)
     _validate_category(db, data.category_id)
+    _validate_skills(db, data.skill_ids)
     _validate_budget(data.budget_tk, settings)
     area_id, district_id, division_id = _location(db, data.is_remote, data.area_id)
     now = datetime.now(timezone.utc)
 
     job = Job(
-        **data.model_dump(exclude={"area_id", "budget_tk"}),
+        **data.model_dump(exclude={"area_id", "budget_tk", "skill_ids"}),
         budget_poisha=data.budget_tk * POISHA_PER_TAKA,
         client_user_id=user_id,
+        skill_links=[JobSkill(skill_id=skill_id) for skill_id in data.skill_ids],
         area_id=area_id,
         district_id=district_id,
         division_id=division_id,
@@ -147,6 +159,11 @@ def update_job(db: Session, job_id: UUID, user_id: UUID, data: JobUpdate) -> Job
     if not changes:
         return JobRead.model_validate(job)
 
+    if "skill_ids" in changes:
+        skill_ids = changes.pop("skill_ids")
+        _validate_skills(db, skill_ids)
+        existing = {link.skill_id: link for link in job.skill_links}
+        job.skill_links = [existing[skill_id] if skill_id in existing else JobSkill(skill_id=skill_id) for skill_id in skill_ids]
     if "category_id" in changes:
         _validate_category(db, changes["category_id"])
     now = datetime.now(timezone.utc)

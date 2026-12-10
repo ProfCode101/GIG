@@ -173,6 +173,12 @@ class Job(Base):
     def budget_tk(self) -> int:
         return self.budget_poisha // POISHA_PER_TAKA
 
+    skill_links: Mapped[list[JobSkill]] = relationship(cascade="all, delete-orphan", back_populates="job")
+
+    @property
+    def skill_ids(self) -> list[int]:
+        return sorted(link.skill_id for link in self.skill_links)
+
     client: Mapped[ClientProfile] = relationship(foreign_keys=[client_user_id])
     category: Mapped[Category] = relationship(foreign_keys=[category_id])
     hired_worker: Mapped[GigWorkerProfile | None] = relationship(foreign_keys=[hired_worker_user_id])
@@ -226,7 +232,7 @@ class JobSkill(Base):
     job_id: Mapped[UUID] = mapped_column(Uuid, ForeignKey("jobs.id", ondelete="CASCADE"), primary_key=True)
     skill_id: Mapped[int] = mapped_column(Integer, ForeignKey("skills.id"), primary_key=True)
 
-    job: Mapped[Job] = relationship(foreign_keys=[job_id])
+    job: Mapped[Job] = relationship(foreign_keys=[job_id], back_populates="skill_links")
     skill: Mapped[Skill] = relationship(foreign_keys=[skill_id])
 
 

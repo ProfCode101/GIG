@@ -7,7 +7,7 @@ from sqlalchemy import select
 
 from app.core.config import settings
 from app.core.security import create_access_token
-from app.modules.catalog.models import Category
+from app.modules.catalog.models import Category, Skill
 from app.modules.jobs.models import Job
 from app.modules.locations.models import Area
 from app.modules.profiles.models import ClientProfile, GigWorkerProfile
@@ -131,3 +131,29 @@ def test_budget_is_in_whole_taka_with_a_100_tk_minimum(pg_client, pg_db, account
     assert updated.status_code == 200, updated.text
     assert pg_client.get(path, headers=client).json()["budget_tk"] == 125
     assert pg_db.get(Job, UUID(task["id"])).budget_poisha == 12_500
+
+
+def test_job_saves_and_replaces_catalog_skills(pg_client, pg_db, account_headers, payload):
+    client = account_headers("client")
+    skill_ids = list(pg_db.scalars(select(Skill.id).where(Skill.is_active).order_by(Skill.id).limit(6)))
+    assert len(skill_ids) == 6, "Apply migration 0006 to seed the skill catalog"
+    first, second, third, *_ = skill_ids
+
+    for invalid in ([first, first], [2147483647], skill_ids):
+        rejected = pg_client.post("/jobs", headers=client, json={**payload, "skill_ids": invalid})
+        assert rejected.status_code == 422, rejected.text
+
+    created = pg_client.post("/jobs", headers=client, json={**payload, "skill_ids": [first, second]})
+    assert created.status_code == 201, created.text
+    task = created.json()
+    path = f"/jobs/{task['id']}"
+    assert task["skill_ids"] == [first, second]
+    assert pg_client.get(path, headers=client).json()["skill_ids"] == [first, second]
+
+    updated = pg_client.patch(path, headers=client, json={"skill_ids": [second, third]})
+    assert updated.status_code == 200, updated.text
+    assert updated.json()["skill_ids"] == [second, third]
+    unchanged = pg_client.patch(path, headers=client, json={"title": "New title"})
+    assert unchanged.json()["skill_ids"] == [second, third]
+    cleared = pg_client.patch(path, headers=client, json={"skill_ids": []})
+    assert cleared.json()["skill_ids"] == []
