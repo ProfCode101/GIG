@@ -102,8 +102,8 @@ export function AuthPage() {
         </Link>
       </p>
       <p className="mt-3 text-sm text-[#526d65]">
-        Need to confirm your phone?{' '}
-        <Link to="/auth/verify-phone" className={authTextLink}>
+        Haven’t verified your email yet?{' '}
+        <Link to="/auth/verify-email" state={{ email: email.trim() }} className={authTextLink}>
           Verify it here
         </Link>
       </p>

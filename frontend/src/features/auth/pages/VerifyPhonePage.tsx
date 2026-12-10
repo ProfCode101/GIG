@@ -1,3 +1,7 @@
+/*
+ * Not routed for now: accounts are verified by email (see VerifyEmailPage). Phone codes are
+ * only printed by the backend's SMS stand-in. Re-add the /auth/verify-phone route to use it again.
+ */
 import { useState } from 'react'
 import type { FormEvent } from 'react'
 import { Link, useLocation } from 'react-router'

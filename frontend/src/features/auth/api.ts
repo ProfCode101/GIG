@@ -7,10 +7,12 @@ import type {
   RegisterRequest,
   RequestResetResult,
   ResetPasswordResult,
+  SendEmailCodeResult,
+  VerifyEmailCodeResult,
   VerifyResetCodeResult,
 } from './types'
 
-const API_BASE_URL = import.meta.env.VITE_API_BASE_URL?.replace(/\/$/, '') ?? '/api'
+const API_BASE_URL = import.meta.env.VITE_API_URL?.replace(/\/$/, '') ?? '/api'
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null
@@ -111,6 +113,33 @@ export async function resetPassword(resetToken: string, newPassword: string): Pr
   } catch (error) {
     if (error instanceof ApiError && error.status === 400) {
       return { status: 'invalid_token', message: error.message }
+    }
+    return { status: 'error', message: apiErrorMessage(error) }
+  }
+}
+
+// ---------- email verification after sign-up (codes are emailed through Brevo) ----------
+
+export async function sendEmailVerificationCode(email: string): Promise<SendEmailCodeResult> {
+  try {
+    const reply = await apiPost<OtpSentResponse>('/auth/email/send-otp', { email })
+    return { status: 'sent', expiresInSeconds: reply.expires_in, resendAfterSeconds: reply.resend_after }
+  } catch (error) {
+    if (error instanceof ApiError && error.status === 429) {
+      return { status: 'rate_limited', message: error.message }
+    }
+    return { status: 'error', message: apiErrorMessage(error) }
+  }
+}
+
+export async function verifyEmailCode(email: string, code: string): Promise<VerifyEmailCodeResult> {
+  try {
+    return { status: 'verified', account: await apiPost<Account>('/auth/email/verify-otp', { email, code }) }
+  } catch (error) {
+    if (error instanceof ApiError) {
+      if (error.code === 'otp_expired') return { status: 'expired' }
+      if (error.code === 'otp_too_many_attempts') return { status: 'too_many_attempts' }
+      if (error.code === 'otp_invalid') return { status: 'invalid', attemptsLeft: error.attemptsLeft ?? null }
     }
     return { status: 'error', message: apiErrorMessage(error) }
   }

@@ -30,7 +30,7 @@ export function Header() {
           to="/auth"
           className="ml-auto inline-flex min-h-12 items-center rounded-xl bg-[#2bad80] px-5 text-sm font-semibold text-[#032f26] hover:bg-[#39c094] aria-[current=page]:underline"
         >
-          Auth
+          Sign in
         </NavLink>
       </div>
     </header>

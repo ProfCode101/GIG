@@ -36,7 +36,7 @@ def _token(user_id, seconds_ago: int = 30) -> str:
     """A login token issued a little in the past, so a password change clearly makes it older."""
     now = datetime.now(timezone.utc)
     payload = {"sub": str(user_id), "iat": now - timedelta(seconds=seconds_ago), "exp": now + timedelta(hours=1)}
-    return jwt.encode(payload, settings.JWT_SECRET_KEY, algorithm=settings.JWT_ALGORITHM)
+    return jwt.encode(payload, settings.SECRET_KEY, algorithm=settings.JWT_ALGORITHM)
 
 
 @pytest.fixture

@@ -104,7 +104,7 @@ def test_reset_signs_out_tokens_issued_before_it(pg_client, sms, user):
     old_token = jwt.encode(
         {"sub": str(user.id), "iat": datetime.now(timezone.utc) - timedelta(seconds=10),
          "exp": datetime.now(timezone.utc) + timedelta(minutes=30)},
-        settings.JWT_SECRET_KEY,
+        settings.SECRET_KEY,
         algorithm=settings.JWT_ALGORITHM,
     )
     headers = {"Authorization": f"Bearer {old_token}"}

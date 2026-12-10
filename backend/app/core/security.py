@@ -34,9 +34,9 @@ def hash_identifier(value: str) -> bytes:
     return hmac.new(_secret_key().encode("utf-8"), message, hashlib.sha256).digest()
 
 def _secret_key() -> str:
-    if not settings.JWT_SECRET_KEY:
-        raise RuntimeError("JWT_SECRET_KEY is missing. Add it to your .env file.")
-    return settings.JWT_SECRET_KEY
+    if not settings.SECRET_KEY:
+        raise RuntimeError("SECRET_KEY is missing. Add it to your .env file.")
+    return settings.SECRET_KEY
 
 
 def create_access_token(user_id: UUID) -> str:

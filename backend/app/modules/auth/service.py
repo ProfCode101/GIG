@@ -161,7 +161,7 @@ def _setting(db: Session, key: str) -> int:
 
 
 def _require_auth_config() -> None:
-    if not settings.JWT_SECRET_KEY:
+    if not settings.SECRET_KEY:
         raise AuthUnavailable("Authentication signing key is not configured")
 
 

@@ -55,7 +55,7 @@ def send_email(to: str, subject: str, text: str, html: str | None = None) -> Non
         return
 
     payload = {
-        "sender": {"email": settings.MAIL_FROM, "name": settings.MAIL_FROM_NAME},
+        "sender": {"email": settings.MAIL_FROM, **({"name": settings.MAIL_FROM_NAME} if settings.MAIL_FROM_NAME else {})},
         "to": [{"email": to}],
         "subject": subject,
         "textContent": text,
