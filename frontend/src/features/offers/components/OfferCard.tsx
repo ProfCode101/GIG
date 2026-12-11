@@ -18,6 +18,7 @@ function formatDate(value: string) {
 
 export function OfferCard({ offer, busy, onView, onWithdraw }: OfferCardProps) {
   const [confirming, setConfirming] = useState(false)
+  const showConfirmation = confirming && offer.can_withdraw
 
   return (
     <article className="rounded-2xl border border-[#d7e2de] bg-white p-5 sm:p-6">
@@ -38,13 +39,13 @@ export function OfferCard({ offer, busy, onView, onWithdraw }: OfferCardProps) {
         <button type="button" onClick={onView} className="min-h-10 rounded-xl border border-[#b8d5ca] px-4 text-sm font-semibold hover:bg-[#e6f6f1]">
           View offer
         </button>
-        {offer.can_withdraw && !confirming && (
+        {offer.can_withdraw && !showConfirmation && (
           <button type="button" onClick={() => setConfirming(true)} className="min-h-10 rounded-xl px-4 text-sm font-semibold text-red-700 hover:bg-red-50">
             Withdraw offer
           </button>
         )}
       </div>
-      {confirming && (
+      {showConfirmation && (
         <div className="mt-4 rounded-xl bg-amber-50 p-4">
           <p className="text-sm text-amber-950">Withdraw this offer? The client will no longer be able to consider it.</p>
           <div className="mt-3 flex gap-3">
