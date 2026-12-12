@@ -16,7 +16,6 @@ class ApplyRequest(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     message: Message
-    bid_taka: int | None = Field(default=None, gt=0, description="Your price in taka (whole numbers)")
     delivery_value: int | None = Field(default=None, gt=0)
     delivery_unit: DeliveryUnit | None = None
 
@@ -79,7 +78,6 @@ class ApplicationOut(BaseModel):
     job_title: str
     job_status: str
     message: str
-    bid_taka: int
     job_budget_taka: int
     delivery_value: int
     delivery_unit: str
@@ -98,7 +96,6 @@ class ApplicationSummary(BaseModel):
     job_title: str
     job_status: str
     status: str
-    bid_taka: int
     job_budget_taka: int
     delivery_value: int
     delivery_unit: str

@@ -54,8 +54,8 @@ export async function fetchSkillCatalog(signal?: AbortSignal): Promise<Skill[]> 
   return apiGet<Skill[]>('/catalog/skills', signal)
 }
 
-export async function fetchDivisions(): Promise<Division[]> {
-  return apiGet<Division[]>('/locations/divisions')
+export async function fetchDivisions(signal?: AbortSignal): Promise<Division[]> {
+  return apiGet<Division[]>('/locations/divisions', signal)
 }
 
 /** Saves name, area and bio. Throws ApiError with a user-facing message on failure. */

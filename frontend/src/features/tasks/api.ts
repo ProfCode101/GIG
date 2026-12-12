@@ -1,5 +1,6 @@
 import { apiGet } from '../../shared/api/apiClient'
-import type { JobListResponse, JobQuery, JobRead, TaskDetail, TaskListResponse, TaskQuery } from './types'
+import { fetchDivisions } from '../profile'
+import type { JobListResponse, JobQuery, JobRead, TaskDetail, TaskFilterOptions, TaskListResponse, TaskQuery } from './types'
 
 export async function listTasks(query: TaskQuery): Promise<TaskListResponse> {
   const params = new URLSearchParams()
@@ -14,6 +15,14 @@ export async function listTasks(query: TaskQuery): Promise<TaskListResponse> {
 
 export function getTask(jobId: string): Promise<TaskDetail> {
   return apiGet(`/worker/tasks/${encodeURIComponent(jobId)}`)
+}
+
+export async function getTaskFilterOptions(signal?: AbortSignal): Promise<TaskFilterOptions> {
+  const [categories, divisions] = await Promise.all([
+    apiGet<TaskFilterOptions['categories']>('/catalog/categories', signal),
+    fetchDivisions(signal),
+  ])
+  return { categories, divisions }
 }
 
 export async function listJobs(query: JobQuery): Promise<JobListResponse> {
