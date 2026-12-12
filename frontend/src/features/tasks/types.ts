@@ -65,3 +65,71 @@ export type TaskDetail = TaskSummary & {
   skills: TaskSkill[]
   my_application: MyApplicationBrief | null
 }
+
+export type JobDurationUnit = 'hours' | 'days' | 'weeks' | 'months'
+
+export type JobQuery = {
+  limit?: number
+  offset?: number
+}
+
+export type JobSort = 'newest' | 'oldest' | 'budget_high' | 'budget_low' | 'deadline'
+
+export type JobFilters = {
+  q: string
+  categoryId: string
+  districtId: string
+  areaId: string
+  remote: 'any' | 'remote' | 'onsite'
+  minBudget: string
+  maxBudget: string
+  sort: JobSort
+}
+
+export type JobCreate = {
+  category_id: number
+  title: string
+  description: string
+  budget_tk: number
+  duration_value: number
+  duration_unit: JobDurationUnit
+  deadline_at: string
+  is_remote?: boolean
+  area_id?: number | null
+  skill_ids?: number[]
+}
+
+export type JobUpdate = {
+  category_id?: number | null
+  title?: string | null
+  description?: string | null
+  budget_tk?: number | null
+  duration_value?: number | null
+  duration_unit?: JobDurationUnit | null
+  deadline_at?: string | null
+  is_remote?: boolean | null
+  area_id?: number | null
+  skill_ids?: number[] | null
+}
+
+export type JobRead = {
+  id: string
+  client_user_id: string
+  category_id: number
+  title: string
+  description: string
+  budget_tk: number
+  duration_value: number
+  duration_unit: JobDurationUnit
+  deadline_at: string
+  is_remote: boolean
+  area_id: number | null
+  district_id: number | null
+  division_id: number | null
+  skill_ids: number[]
+  status: string
+  created_at: string
+  updated_at: string
+}
+
+export type JobListResponse = JobRead[]

@@ -26,7 +26,7 @@ import {
   VerificationStatusPage,
 } from '../features/verification'
 import { MainLayout } from '../shared/components/MainLayout'
-import { BrowseTasksPage } from '../features/tasks'
+import { BrowseJobsPage } from '../features/tasks'
 import { OffersPage } from '../features/offers'
 
 export function AppRoutes() {
@@ -50,7 +50,8 @@ export function AppRoutes() {
             <Route path="not-found" element={<AccountNotFoundPage />} />
           </Route>
         </Route>
-        <Route path="tasks" element={<BrowseTasksPage />} />
+        <Route path="jobs" element={<BrowseJobsPage />} />
+        <Route path="tasks" element={<BrowseJobsPage />} />
         <Route path="offers" element={<OffersPage />} />
         <Route path="tasks/new" element={<CreateTaskPage />} />
         <Route path="client/tasks/new" element={<Navigate to="/tasks/new" replace />} />

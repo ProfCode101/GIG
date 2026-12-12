@@ -17,18 +17,18 @@ const actionClass = 'inline-flex min-h-11 items-center rounded-xl bg-[#2bad80] p
 export function Header() {
   const { session, refreshAccount } = useAccountSession()
   const visibleNavigation = navigation.filter((item) => {
-    console.log(item);
+
     return !('role' in item) || (session.status === 'authenticated' && session.account.roles.includes(item.role))
   },
   )
 
   return (
     <header className="bg-[#03332b] text-white">
-      <div className="mx-auto flex min-h-[87px] w-full max-w-[1440px] flex-wrap items-center gap-x-4 gap-y-3 px-5 py-4 sm:gap-x-8 sm:px-10 xl:px-20">
+      <div className="mx-auto flex min-h-21.75 w-full max-w-360 flex-wrap items-center gap-x-4 gap-y-3 px-5 py-4 sm:gap-x-8 sm:px-10 xl:px-20">
         <Link to="/" aria-label="GIG home" className="text-[32px] leading-none font-bold tracking-tight">
           GIG.
         </Link>
-        <nav aria-label="Main navigation" className="order-last flex w-full flex-wrap items-center gap-x-7 gap-y-2 text-sm md:order-none md:w-auto">
+        <nav aria-label="Main navigation" className="order-last flex w-full flex-wrap items-center gap-x-7 gap-y-2 text-sm md:order-0 md:w-auto">
           {visibleNavigation.map(({ to, label }) => (
             <NavLink
               key={to}
