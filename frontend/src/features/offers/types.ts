@@ -4,7 +4,6 @@ export type OfferFilter = OfferStatus | 'all'
 
 export type OfferRequest = {
   message: string
-  bid_taka: number | null
   delivery_value: number | null
   delivery_unit: 'hours' | 'days' | 'weeks' | 'months' | null
 }
@@ -15,7 +14,6 @@ export type OfferSummary = {
   job_title: string
   job_status: string
   status: OfferStatus
-  bid_taka: number
   job_budget_taka: number
   delivery_value: number
   delivery_unit: string
@@ -37,7 +35,6 @@ export type OfferDetail = {
   job_title: string
   job_status: string
   status: OfferStatus
-  bid_taka: number
   job_budget_taka: number
   delivery_value: number
   delivery_unit: string
@@ -50,7 +47,6 @@ export type OfferDetail = {
 
 export type OfferDraft = {
   message: string
-  bid: string
   deliveryValue: string
   deliveryUnit: OfferRequest['delivery_unit']
 }

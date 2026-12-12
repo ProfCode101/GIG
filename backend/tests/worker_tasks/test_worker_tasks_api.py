@@ -140,6 +140,14 @@ def test_worker_can_browse_apply_list_and_withdraw(pg_client, worker_task):
     assert browse.status_code == 200, browse.text
     assert str(job.id) in {item["id"] for item in browse.json()["items"]}
 
+    division_filtered = pg_client.get(
+        "/worker/tasks",
+        headers=headers,
+        params={"division_id": 1},
+    )
+    assert division_filtered.status_code == 200, division_filtered.text
+    assert str(job.id) not in {item["id"] for item in division_filtered.json()["items"]}
+
     detail = pg_client.get(f"/worker/tasks/{job.id}", headers=headers)
     assert detail.status_code == 200, detail.text
     assert detail.json()["my_application"] is None
@@ -151,6 +159,13 @@ def test_worker_can_browse_apply_list_and_withdraw(pg_client, worker_task):
     )
     assert blocked_contact.status_code == 422
 
+    bid_request = pg_client.post(
+        f"/worker/tasks/{job.id}/apply",
+        headers=headers,
+        json={"message": "I can complete this task.", "bid_taka": 400},
+    )
+    assert bid_request.status_code == 422
+
     applied = pg_client.post(
         f"/worker/tasks/{job.id}/apply",
         headers=headers,
@@ -160,12 +175,15 @@ def test_worker_can_browse_apply_list_and_withdraw(pg_client, worker_task):
     application = applied.json()
     assert application["status"] == "pending"
     assert application["message"] == "I can complete this task."
+    assert application["job_budget_taka"] == 500
+    assert "bid_taka" not in application
     assert application["can_withdraw"] is True
 
     listed = pg_client.get("/worker/applications", headers=headers)
     assert listed.status_code == 200, listed.text
     assert listed.json()["total"] == 1
     assert listed.json()["items"][0]["application_id"] == application["application_id"]
+    assert "bid_taka" not in listed.json()["items"][0]
 
     withdrawn = pg_client.post(
         f"/worker/applications/{application['application_id']}/withdraw",

@@ -1,10 +1,14 @@
 import type { FormEvent } from 'react'
-import { initialJobFilters } from '../service'
-import type { JobFilters as JobFiltersValue } from '../types'
+import { initialTaskFilters } from '../service'
+import type { TaskCategory, TaskFilters as TaskFiltersValue } from '../types'
+import type { Division } from '../../profile'
 
 type JobFiltersProps = {
-  filters: JobFiltersValue
-  onChange: (filters: JobFiltersValue) => void
+  filters: TaskFiltersValue
+  categories: TaskCategory[]
+  divisions: Division[]
+  optionsLoading: boolean
+  onChange: (filters: TaskFiltersValue) => void
   onSubmit: (event: FormEvent<HTMLFormElement>) => void
   disabled?: boolean
 }
@@ -12,10 +16,24 @@ type JobFiltersProps = {
 const fieldClass =
   'mt-2 h-11 w-full rounded-xl border border-[#d7e2de] bg-white px-3 text-sm focus-visible:border-[#239f76] focus-visible:outline-1 focus-visible:outline-[#239f76] disabled:opacity-60'
 
-export function JobFilters({ filters, onChange, onSubmit, disabled = false }: JobFiltersProps) {
-  function change<K extends keyof JobFiltersValue>(key: K, value: JobFiltersValue[K]) {
+export function JobFilters({
+  filters,
+  categories,
+  divisions,
+  optionsLoading,
+  onChange,
+  onSubmit,
+  disabled = false,
+}: JobFiltersProps) {
+  function change<K extends keyof TaskFiltersValue>(key: K, value: TaskFiltersValue[K]) {
     onChange({ ...filters, [key]: value })
   }
+
+  const selectedDivision = divisions.find((division) => String(division.id) === filters.divisionId)
+  const districts = selectedDivision ? selectedDivision.districts : divisions.flatMap((division) => division.districts)
+  const selectedDistrict = districts.find((district) => String(district.id) === filters.districtId)
+  const areas = selectedDistrict?.areas ?? []
+  const optionsDisabled = disabled || optionsLoading
 
   return (
     <form onSubmit={onSubmit} className="rounded-2xl border border-[#d7e2de] bg-white p-5 sm:p-6">
@@ -33,7 +51,7 @@ export function JobFilters({ filters, onChange, onSubmit, disabled = false }: Jo
         </label>
         <label className="text-sm font-semibold">
           Work type
-          <select className={fieldClass} value={filters.remote} onChange={(event) => change('remote', event.target.value as JobFiltersValue['remote'])}>
+          <select className={fieldClass} value={filters.remote} onChange={(event) => change('remote', event.target.value as TaskFiltersValue['remote'])}>
             <option value="any">Remote or on-site</option>
             <option value="remote">Remote</option>
             <option value="onsite">On-site</option>
@@ -41,7 +59,7 @@ export function JobFilters({ filters, onChange, onSubmit, disabled = false }: Jo
         </label>
         <label className="text-sm font-semibold">
           Sort by
-          <select className={fieldClass} value={filters.sort} onChange={(event) => change('sort', event.target.value as JobFiltersValue['sort'])}>
+          <select className={fieldClass} value={filters.sort} onChange={(event) => change('sort', event.target.value as TaskFiltersValue['sort'])}>
             <option value="newest">Newest first</option>
             <option value="oldest">Oldest first</option>
             <option value="budget_high">Highest budget</option>
@@ -58,16 +76,51 @@ export function JobFilters({ filters, onChange, onSubmit, disabled = false }: Jo
           <input type="number" min={0} step={1} className={fieldClass} value={filters.maxBudget} onChange={(event) => change('maxBudget', event.target.value)} />
         </label>
         <label className="text-sm font-semibold">
-          Category ID
-          <input type="number" min={1} step={1} className={fieldClass} value={filters.categoryId} onChange={(event) => change('categoryId', event.target.value)} />
+          Category
+          <select className={fieldClass} value={filters.categoryId} onChange={(event) => change('categoryId', event.target.value)} disabled={optionsDisabled}>
+            <option value="">{optionsLoading ? 'Loading categories…' : 'All categories'}</option>
+            {categories.map((category) => (
+              <option key={category.id} value={category.id}>
+                {category.parent_id === null ? category.name_en : `— ${category.name_en}`}
+              </option>
+            ))}
+          </select>
         </label>
         <label className="text-sm font-semibold">
-          District ID
-          <input type="number" min={1} step={1} className={fieldClass} value={filters.districtId} onChange={(event) => change('districtId', event.target.value)} />
+          Division
+          <select
+            className={fieldClass}
+            value={filters.divisionId}
+            onChange={(event) => onChange({ ...filters, divisionId: event.target.value, districtId: '', areaId: '' })}
+            disabled={optionsDisabled}
+          >
+            <option value="">{optionsLoading ? 'Loading divisions…' : 'All divisions'}</option>
+            {divisions.map((division) => <option key={division.id} value={division.id}>{division.name}</option>)}
+          </select>
         </label>
         <label className="text-sm font-semibold">
-          Area ID
-          <input type="number" min={1} step={1} className={fieldClass} value={filters.areaId} onChange={(event) => change('areaId', event.target.value)} />
+          District
+          <select
+            className={fieldClass}
+            value={filters.districtId}
+            onChange={(event) => onChange({ ...filters, districtId: event.target.value, areaId: '' })}
+            disabled={optionsDisabled}
+          >
+            <option value="">All districts</option>
+            {districts.map((district) => <option key={district.id} value={district.id}>{district.name}</option>)}
+          </select>
+        </label>
+        <label className="text-sm font-semibold">
+          Area
+          <select
+            className={fieldClass}
+            value={filters.areaId}
+            onChange={(event) => change('areaId', event.target.value)}
+            disabled={optionsDisabled || !selectedDistrict}
+          >
+            <option value="">{selectedDistrict ? 'All areas' : 'Select a district first'}</option>
+            {areas.map((area) => <option key={area.id} value={area.id}>{area.name}</option>)}
+          </select>
         </label>
       </div>
       <div className="mt-5 flex flex-wrap items-center gap-3">
@@ -77,7 +130,7 @@ export function JobFilters({ filters, onChange, onSubmit, disabled = false }: Jo
         <button
           type="button"
           disabled={disabled}
-          onClick={() => onChange({ ...initialJobFilters })}
+          onClick={() => onChange({ ...initialTaskFilters })}
           className="min-h-11 rounded-xl px-4 text-sm font-semibold text-[#12684f] hover:bg-[#e6f6f1] disabled:opacity-60"
         >
           Clear filters

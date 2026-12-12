@@ -5,7 +5,7 @@ import { Avatar } from './Avatar'
 const navigation = [
   { to: '/', label: 'Home' },
   { to: '/tasks', label: 'Find work', role: 'worker' },
-  { to: '/offers', label: 'My offers', role: 'worker' },
+  { to: '/offers', label: 'My applications', role: 'worker' },
   { to: '/tasks/new', label: 'Post a gig', role: 'client' },
   // { to: '/verification', label: 'Verification' },
 ] as const
