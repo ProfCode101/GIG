@@ -1,9 +1,10 @@
 import type { FormEvent } from 'react'
-import type { TaskFilters as TaskFiltersValue } from '../types'
+import { initialJobFilters } from '../service'
+import type { JobFilters as JobFiltersValue } from '../types'
 
-type TaskFiltersProps = {
-  filters: TaskFiltersValue
-  onChange: (filters: TaskFiltersValue) => void
+type JobFiltersProps = {
+  filters: JobFiltersValue
+  onChange: (filters: JobFiltersValue) => void
   onSubmit: (event: FormEvent<HTMLFormElement>) => void
   disabled?: boolean
 }
@@ -11,8 +12,8 @@ type TaskFiltersProps = {
 const fieldClass =
   'mt-2 h-11 w-full rounded-xl border border-[#d7e2de] bg-white px-3 text-sm focus-visible:border-[#239f76] focus-visible:outline-1 focus-visible:outline-[#239f76] disabled:opacity-60'
 
-export function TaskFilters({ filters, onChange, onSubmit, disabled = false }: TaskFiltersProps) {
-  function change<K extends keyof TaskFiltersValue>(key: K, value: TaskFiltersValue[K]) {
+export function JobFilters({ filters, onChange, onSubmit, disabled = false }: JobFiltersProps) {
+  function change<K extends keyof JobFiltersValue>(key: K, value: JobFiltersValue[K]) {
     onChange({ ...filters, [key]: value })
   }
 
@@ -20,7 +21,7 @@ export function TaskFilters({ filters, onChange, onSubmit, disabled = false }: T
     <form onSubmit={onSubmit} className="rounded-2xl border border-[#d7e2de] bg-white p-5 sm:p-6">
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
         <label className="text-sm font-semibold sm:col-span-2">
-          Search tasks
+          Search jobs
           <input
             type="search"
             maxLength={100}
@@ -32,7 +33,7 @@ export function TaskFilters({ filters, onChange, onSubmit, disabled = false }: T
         </label>
         <label className="text-sm font-semibold">
           Work type
-          <select className={fieldClass} value={filters.remote} onChange={(event) => change('remote', event.target.value as TaskFiltersValue['remote'])}>
+          <select className={fieldClass} value={filters.remote} onChange={(event) => change('remote', event.target.value as JobFiltersValue['remote'])}>
             <option value="any">Remote or on-site</option>
             <option value="remote">Remote</option>
             <option value="onsite">On-site</option>
@@ -40,7 +41,7 @@ export function TaskFilters({ filters, onChange, onSubmit, disabled = false }: T
         </label>
         <label className="text-sm font-semibold">
           Sort by
-          <select className={fieldClass} value={filters.sort} onChange={(event) => change('sort', event.target.value as TaskFiltersValue['sort'])}>
+          <select className={fieldClass} value={filters.sort} onChange={(event) => change('sort', event.target.value as JobFiltersValue['sort'])}>
             <option value="newest">Newest first</option>
             <option value="oldest">Oldest first</option>
             <option value="budget_high">Highest budget</option>
@@ -76,18 +77,7 @@ export function TaskFilters({ filters, onChange, onSubmit, disabled = false }: T
         <button
           type="button"
           disabled={disabled}
-          onClick={() =>
-            onChange({
-              q: '',
-              categoryId: '',
-              districtId: '',
-              areaId: '',
-              remote: 'any',
-              minBudget: '',
-              maxBudget: '',
-              sort: 'newest',
-            })
-          }
+          onClick={() => onChange({ ...initialJobFilters })}
           className="min-h-11 rounded-xl px-4 text-sm font-semibold text-[#12684f] hover:bg-[#e6f6f1] disabled:opacity-60"
         >
           Clear filters
