@@ -17,7 +17,7 @@ const actionClass = 'inline-flex min-h-11 items-center rounded-xl bg-[#2bad80] p
 export function Header() {
   const { session, refreshAccount } = useAccountSession()
   const visibleNavigation = navigation.filter((item) => {
-    console.log(item);
+
     return !('role' in item) || (session.status === 'authenticated' && session.account.roles.includes(item.role))
   },
   )
