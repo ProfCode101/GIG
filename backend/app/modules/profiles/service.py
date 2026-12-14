@@ -3,6 +3,7 @@
 from sqlalchemy import delete, select, text
 from sqlalchemy.orm import Session
 
+from app.modules.verification.access import is_identity_verified
 from app.core.database import DB_SCHEMA
 from app.modules.catalog.models import Category, Skill
 from app.modules.locations.models import Area, District, Division
@@ -92,7 +93,7 @@ def _to_profile(db: Session, user: User) -> ProfileOut:
         email_verified=user.email_verified_at is not None,
         mobile=user.mobile_e164,
         roles=roles,
-        verified=user.verification_status == "verified",
+        verified=is_identity_verified(user),
         photo_url=None,
         area_id=area_id,
         member_since=user.created_at,

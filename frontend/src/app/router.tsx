@@ -1,3 +1,5 @@
+import { EscrowPage } from '../features/payments/pages/EscrowPage'
+import { FundingPage } from '../features/payments/pages/FundingPage'
 import { Link, Navigate, Route, Routes } from 'react-router'
 import {
   AccountNotFoundPage,
@@ -53,10 +55,12 @@ export function AppRoutes() {
         <Route path="jobs" element={<BrowseJobsPage />} />
         <Route path="tasks" element={<BrowseJobsPage />} />
         <Route path="jobs/:jobId" element={<JobDetailPage />} />
-        <Route path="tasks" element={<BrowseJobsPage />} />
+        <Route path="tasks/:jobId" element={<JobDetailPage />} />
         <Route path="offers" element={<OffersPage />} />
         <Route path="tasks/new" element={<CreateTaskPage />} />
         <Route path="client/tasks/new" element={<Navigate to="/tasks/new" replace />} />
+        <Route path="payments/jobs/:jobId/escrow" element={<EscrowPage />} />
+        <Route path="payments/jobs/:jobId" element={<FundingPage />} />
         <Route path="dashboard" element={<DashboardPage />} />
         <Route path="profile" element={<ProfilePage />} />
         <Route path="verification">

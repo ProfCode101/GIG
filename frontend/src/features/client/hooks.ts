@@ -1,3 +1,4 @@
+import { startCheckout } from '../payments/api'
 import { useEffect, useRef, useState } from 'react'
 import { ApiError, errorMessage } from '../../shared/api/apiClient'
 import { getAccessToken } from '../../shared/api/authToken'
@@ -53,19 +54,29 @@ export function useTaskSetup() {
 type TaskPost =
   | { status: 'idle' | 'submitting' }
   | { status: 'error'; message: string; signIn: boolean }
-  | { status: 'created'; task: CreatedTask }
+  | { status: 'checkout_error'; task: CreatedTask; message: string }
 
 export function useCreateTask() {
   const [post, setPost] = useState<TaskPost>({ status: 'idle' })
   const posting = useRef(false)
+  const createdTask = useRef<CreatedTask | null>(null)
 
-  async function submit(request: CreateTaskRequest) {
+  async function submit(request?: CreateTaskRequest) {
     if (posting.current) return
     posting.current = true
     setPost({ status: 'submitting' })
     try {
-      setPost({ status: 'created', task: await createTask(request) })
+      if (!createdTask.current) {
+        if (!request) return
+        createdTask.current = await createTask(request)
+      }
+      const checkout = await startCheckout(createdTask.current.id)
+      window.location.assign(checkout.checkout_url)
     } catch (error) {
+      if (createdTask.current) {
+        setPost({ status: 'checkout_error', task: createdTask.current, message: errorMessage(error) })
+        return
+      }
       setPost({
         status: 'error',
         message: errorMessage(error),
@@ -76,5 +87,5 @@ export function useCreateTask() {
     }
   }
 
-  return { post, submit, reset: () => setPost({ status: 'idle' }) }
+  return { post, submit, retryCheckout: () => submit() }
 }

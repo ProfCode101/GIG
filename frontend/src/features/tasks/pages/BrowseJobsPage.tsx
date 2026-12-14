@@ -1,7 +1,7 @@
 import { Link, useLocation } from 'react-router'
 import { JobFilters } from '../components/JobFilters'
 import { JobCard } from '../components/JobCard'
-import { useJobBrowser, useTaskBrowser, useTaskFilterOptions } from '../hooks'
+import { useTaskBrowser, useTaskFilterOptions } from '../hooks'
 
 const buttonClass =
   'inline-flex min-h-10 items-center justify-center rounded-xl border border-[#d7e2de] bg-white px-4 text-sm font-semibold hover:bg-[#e6f6f1] disabled:cursor-not-allowed disabled:opacity-50'
@@ -24,7 +24,7 @@ function AccessMessage({ error }: { error: string }) {
 }
 
 export function BrowseJobsPage() {
-  const taskBrowser = useJobBrowser()
+  const taskBrowser = useTaskBrowser()
   const filterOptions = useTaskFilterOptions()
   const location = useLocation()
   const detailBasePath = location.pathname.startsWith('/jobs') ? '/jobs' : '/tasks'

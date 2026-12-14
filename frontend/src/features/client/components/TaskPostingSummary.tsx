@@ -79,7 +79,7 @@ export function TaskPostingSummary({ title, description, skills, category, locat
       {feedback && <div className="mt-5 space-y-2">{feedback}</div>}
       <Button type="submit" disabled={busy || !canSubmit} className="mt-5 w-full">
         <span aria-hidden="true">→</span>
-        {busy ? 'Creating job…' : 'Post job'}
+        {busy ? 'Preparing payment…' : 'Fund and Post Job'}
       </Button>
     </aside>
   )

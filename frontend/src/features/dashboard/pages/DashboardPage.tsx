@@ -1,3 +1,4 @@
+import { FundingJobs } from '../../payments/components/FundingJobs'
 import { Link } from 'react-router'
 import { useAccountSession } from '../../auth'
 import { Button } from '../../../shared/components/Button'
@@ -28,6 +29,8 @@ export function DashboardPage() {
             {session.account.roles.includes('client') && <Link to="/tasks/new" className="underline">Post a gig</Link>}
             {session.account.roles.includes('worker') && <Link to="/tasks" className="underline">Find work</Link>}
           </div>
+          {session.account.roles.includes('client') && <FundingJobs />}
+          {session.account.roles.includes('worker') && <FundingJobs worker />}
         </>
       )}
     </section>

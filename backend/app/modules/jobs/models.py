@@ -79,7 +79,7 @@ class Job(Base):
             " AND hired_proposal_id IS NOT NULL)"
             " OR status = 'cancelled'", name="jobs_check5"
         ),
-        CheckConstraint("(status = 'completed') = (auto_release_at IS NOT NULL)", name="jobs_check6"),
+        CheckConstraint("auto_release_at IS NULL OR status = 'completed'", name="jobs_check6"),
         CheckConstraint("(due_at IS NULL) = (due_window_seconds IS NULL)", name="jobs_check7"),
         CheckConstraint("start_by_at IS NULL OR start_by_at > hired_at", name="jobs_check8"),
         UniqueConstraint("id", "client_user_id"),

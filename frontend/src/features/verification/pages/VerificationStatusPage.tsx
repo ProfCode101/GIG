@@ -45,7 +45,7 @@ export function VerificationStatusPage() {
       badge={demoOnly ? 'Demo verified' : undefined}
       title={demoOnly ? 'Demo verification complete.' : verified ? 'It’s official. You’re verified.' : failed ? 'Verification failed' : 'Verification pending'}
       description={verified
-        ? demoOnly ? 'The demo checks passed. Your account verification status is unchanged.' : 'A little green badge. A big step toward your next great collaboration.'
+        ? demoOnly ? 'The demo checks passed. Your account verification status is unchanged. Since NID validity check is not active now, we are using demo verifcaiton.' : 'A little green badge. A big step toward your next great collaboration.'
         : failed ? 'Review the issues below and retry the affected step.' : 'Your identity verification is still pending.'}
     >
       {verified ? (
