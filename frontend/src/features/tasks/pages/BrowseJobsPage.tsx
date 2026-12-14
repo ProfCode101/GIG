@@ -1,8 +1,6 @@
-import { useState } from 'react'
-import { Link } from 'react-router'
-import { JobDetailModal } from '../components/JobDetailModal'
+import { Link, useLocation } from 'react-router'
 import { JobFilters } from '../components/JobFilters'
-import { useJobBrowser } from '../hooks'
+import { useTaskBrowser, useTaskFilterOptions } from '../hooks'
 import { JobCard } from '../components/JobCard'
 
 const buttonClass =
@@ -26,10 +24,12 @@ function AccessMessage({ error }: { error: string }) {
 }
 
 export function BrowseJobsPage() {
-  const jobBrowser = useJobBrowser()
-  const [selectedJobId, setSelectedJobId] = useState<string | null>(null)
-  const accessBlocked = /Please sign in|identity must be verified/i.test(jobBrowser.error)
-  const currentPage = Math.floor(jobBrowser.offset / jobBrowser.pageSize) + 1
+  const taskBrowser = useTaskBrowser()
+  const filterOptions = useTaskFilterOptions()
+  const location = useLocation()
+  const detailBasePath = location.pathname.startsWith('/jobs') ? '/jobs' : '/tasks'
+  const accessBlocked = /Please sign in|Please log in|identity must be verified|Only workers/i.test(taskBrowser.error)
+  const currentPage = Math.floor(taskBrowser.tasks.offset / taskBrowser.tasks.limit) + 1
 
   return (
     <section aria-labelledby="jobs-title">
@@ -39,43 +39,52 @@ export function BrowseJobsPage() {
           <h1 id="jobs-title" className="mt-4 text-3xl font-semibold tracking-tight sm:text-4xl">Find your next job</h1>
           <p className="mt-3 max-w-2xl text-sm leading-relaxed text-[#526d65]">Explore open jobs and send clients an offer that fits the work.</p>
         </div>
-        <Link to="/offers" className={buttonClass}>My offers</Link>
+        <Link to="/offers" className={buttonClass}>My applications</Link>
       </div>
 
       <div className="mt-6">
         {accessBlocked ? (
-          <AccessMessage error={jobBrowser.error} />
+          <AccessMessage error={taskBrowser.error} />
         ) : (
           <>
+            {filterOptions.error && (
+              <div role="alert" className="mb-5 flex flex-wrap items-center justify-between gap-3 rounded-xl bg-red-50 p-4 text-sm text-red-800">
+                <span>{filterOptions.error}</span>
+                <button type="button" onClick={filterOptions.retry} className="font-semibold underline">Retry loading filters</button>
+              </div>
+            )}
             <JobFilters
-              filters={jobBrowser.filters}
-              onChange={jobBrowser.setFilters}
+              filters={taskBrowser.filters}
+              categories={filterOptions.categories}
+              divisions={filterOptions.divisions}
+              optionsLoading={filterOptions.loading}
+              onChange={taskBrowser.setFilters}
               onSubmit={(event) => {
                 event.preventDefault()
-                jobBrowser.applyFilters()
+                taskBrowser.applyFilters()
               }}
-              disabled={jobBrowser.loading}
+              disabled={taskBrowser.loading}
             />
-            {jobBrowser.error && <p role="alert" className="mt-5 rounded-xl bg-red-50 p-4 text-sm text-red-800">{jobBrowser.error}</p>}
+            {taskBrowser.error && <p role="alert" className="mt-5 rounded-xl bg-red-50 p-4 text-sm text-red-800">{taskBrowser.error}</p>}
             <div className="mt-7 flex items-center justify-between gap-4">
               <p className="text-sm text-[#526d65]">
-                {jobBrowser.loading ? 'Searching open jobs…' : `${jobBrowser.total} open ${jobBrowser.total === 1 ? 'job' : 'jobs'}`}
+                {taskBrowser.loading ? 'Searching open jobs…' : `${taskBrowser.tasks.total} open ${taskBrowser.tasks.total === 1 ? 'job' : 'jobs'}`}
               </p>
-              <button type="button" onClick={jobBrowser.refresh} disabled={jobBrowser.loading} className="text-sm font-semibold text-[#12684f] hover:underline disabled:opacity-50">Refresh results</button>
+              <button type="button" onClick={taskBrowser.refresh} disabled={taskBrowser.loading} className="text-sm font-semibold text-[#12684f] hover:underline disabled:opacity-50">Refresh results</button>
             </div>
-            {jobBrowser.loading ? (
+            {taskBrowser.loading ? (
               <div role="status" className="mt-5 rounded-2xl bg-white p-10 text-center text-sm text-[#526d65]">Loading available jobs…</div>
-            ) : jobBrowser.jobs.length ? (
+            ) : taskBrowser.tasks.items.length ? (
               <>
                 <div className="mt-4 grid gap-4 lg:grid-cols-2">
-                  {jobBrowser.jobs.map((job) => (
-                    <JobCard key={job.id} job={job} onOpen={setSelectedJobId} />
+                  {taskBrowser.tasks.items.map((task) => (
+                    <JobCard key={task.id} task={task} detailPath={`${detailBasePath}/${task.id}`} />
                   ))}
                 </div>
                 <div className="mt-6 flex items-center justify-between gap-4">
-                  <button type="button" className={buttonClass} disabled={jobBrowser.offset === 0 || jobBrowser.loading} onClick={() => jobBrowser.setOffset(Math.max(0, jobBrowser.offset - jobBrowser.pageSize))}>Previous</button>
+                  <button type="button" className={buttonClass} disabled={taskBrowser.tasks.offset === 0 || taskBrowser.loading} onClick={() => taskBrowser.setOffset(Math.max(0, taskBrowser.tasks.offset - taskBrowser.tasks.limit))}>Previous</button>
                   <span className="text-sm text-[#526d65]">Page {currentPage}</span>
-                  <button type="button" className={buttonClass} disabled={!jobBrowser.hasNextPage || jobBrowser.loading} onClick={() => jobBrowser.setOffset(jobBrowser.offset + jobBrowser.pageSize)}>Next</button>
+                  <button type="button" className={buttonClass} disabled={taskBrowser.tasks.offset + taskBrowser.tasks.limit >= taskBrowser.tasks.total || taskBrowser.loading} onClick={() => taskBrowser.setOffset(taskBrowser.tasks.offset + taskBrowser.tasks.limit)}>Next</button>
                 </div>
               </>
             ) : (
@@ -88,13 +97,6 @@ export function BrowseJobsPage() {
         )}
       </div>
 
-      {selectedJobId && (
-        <JobDetailModal
-          jobId={selectedJobId}
-          onClose={() => setSelectedJobId(null)}
-          onApplied={jobBrowser.refresh}
-        />
-      )}
     </section>
   )
 }

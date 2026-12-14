@@ -1,10 +1,45 @@
 import { useCallback, useEffect, useState } from 'react'
-import { getJob, getTask, listJobs, listTasks } from './api'
+import { getJob, getTask, getTaskFilterOptions, listJobs, listTasks } from './api'
 import { filterJobs, initialJobFilters, initialTaskFilters, toTaskQuery } from './service'
-import type { JobListResponse, JobRead, TaskDetail, TaskListResponse } from './types'
+import type { JobListResponse, JobRead, TaskDetail, TaskFilterOptions, TaskListResponse } from './types'
 
 const pageSize = 20
 const emptyTasks: TaskListResponse = { items: [], total: 0, limit: pageSize, offset: 0 }
+const emptyTaskFilterOptions: TaskFilterOptions = { categories: [], divisions: [] }
+
+export function useTaskFilterOptions() {
+  const [options, setOptions] = useState(emptyTaskFilterOptions)
+  const [loading, setLoading] = useState(true)
+  const [error, setError] = useState('')
+  const [attempt, setAttempt] = useState(0)
+
+  useEffect(() => {
+    const request = new AbortController()
+    getTaskFilterOptions(request.signal)
+      .then((result) => {
+        setOptions(result)
+        setError('')
+      })
+      .catch((requestError: unknown) => {
+        if (request.signal.aborted) return
+        setOptions(emptyTaskFilterOptions)
+        setError(requestError instanceof Error ? requestError.message : 'Unable to load filter options.')
+      })
+      .finally(() => {
+        if (!request.signal.aborted) setLoading(false)
+      })
+
+    return () => request.abort()
+  }, [attempt])
+
+  const retry = useCallback(() => {
+    setLoading(true)
+    setError('')
+    setAttempt((current) => current + 1)
+  }, [])
+
+  return { ...options, loading, error, retry }
+}
 
 export function useTaskBrowser() {
   const [filters, setFilters] = useState(initialTaskFilters)
@@ -19,7 +54,6 @@ export function useTaskBrowser() {
     let active = true
     listTasks(toTaskQuery(appliedFilters, offset, pageSize))
       .then((result) => {
-        console.log(result)
         if (active) setTasks(result)
       })
       .catch((requestError: unknown) => {
