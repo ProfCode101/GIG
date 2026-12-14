@@ -55,3 +55,6 @@ app.include_router(worker_tasks_router)
 app.include_router(jobs_router)
 app.include_router(catalog_router)
 app.include_router(locations_router)
+
+from app.modules.payments.api import router as payments_router
+app.include_router(payments_router)

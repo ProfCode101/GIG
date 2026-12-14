@@ -1,6 +1,6 @@
 import type { FormEvent } from 'react'
 import { initialTaskFilters } from '../service'
-import type { TaskCategory, TaskFilters as TaskFiltersValue } from '../types'
+import type { JobFilters, TaskCategory, TaskFilters as TaskFiltersValue } from '../types'
 import type { Division } from '../../profile'
 
 type JobFiltersProps = {
@@ -51,7 +51,7 @@ export function JobFilters({
         </label>
         <label className="text-sm font-semibold">
           Work type
-          <select className={fieldClass} value={filters.remote} onChange={(event) => change('remote', event.target.value as TaskFiltersValue['remote'])}>
+          <select className={fieldClass} value={filters.remote} onChange={(event) => change('remote', event.target.value as JobFilters['remote'])}>
             <option value="any">Remote or on-site</option>
             <option value="remote">Remote</option>
             <option value="onsite">On-site</option>
@@ -59,7 +59,7 @@ export function JobFilters({
         </label>
         <label className="text-sm font-semibold">
           Sort by
-          <select className={fieldClass} value={filters.sort} onChange={(event) => change('sort', event.target.value as TaskFiltersValue['sort'])}>
+          <select className={fieldClass} value={filters.sort} onChange={(event) => change('sort', event.target.value as JobFilters['sort'])}>
             <option value="newest">Newest first</option>
             <option value="oldest">Oldest first</option>
             <option value="budget_high">Highest budget</option>

@@ -3,6 +3,7 @@ from datetime import datetime, timedelta, timezone
 from uuid import UUID
 
 import pytest
+from sqlalchemy import text
 
 from app.core.config import settings
 from app.core.security import create_access_token
@@ -267,3 +268,40 @@ def test_client_and_worker_signup_email_verification_and_task_flow(
     assert withdrawn.status_code == 200, withdrawn.text
     assert withdrawn.json()["status"] == "withdrawn"
     assert withdrawn.json()["can_withdraw"] is False
+
+
+def test_demo_verification_unlocks_all_offer_operations(pg_client, pg_db, worker_task, monkeypatch):
+    from app.modules.verification import service as verification
+    from app.core.security import decode_access_token
+    worker_id = decode_access_token(worker_task['headers']['Authorization'].split()[1])[0]
+    worker = pg_db.get(User, worker_id)
+    worker.verification_status, worker.verified_at = 'not_submitted', None
+    pg_db.commit()
+    monkeypatch.setenv('VERIFICATION_DEMO_ENABLED', '1')
+    monkeypatch.setattr(verification.verification_store, 'is_demo_verified', lambda uid, *, email_verified: uid == worker.id and email_verified)
+    headers, job = worker_task['headers'], worker_task['job']
+    assert pg_client.get('/worker/tasks', headers=headers).status_code == 200
+    applied = pg_client.post(f'/worker/tasks/{job.id}/apply', headers=headers, json={'message': 'Demo verified worker offer'})
+    assert applied.status_code == 201, applied.text
+    application_id = applied.json()['application_id']
+    assert pg_client.get('/worker/applications', headers=headers).status_code == 200
+    assert pg_client.get(f'/worker/applications/{application_id}', headers=headers).status_code == 200
+    assert pg_client.post(f'/worker/applications/{application_id}/withdraw', headers=headers).status_code == 200
+    pg_db.refresh(worker)
+    assert worker.verification_status == 'not_submitted' and worker.verified_at is None
+    monkeypatch.setenv('VERIFICATION_DEMO_ENABLED', '0')
+    assert pg_client.get('/worker/applications', headers=headers).status_code == 403
+
+
+def test_database_rejects_unverified_actor_without_demo_marker(pg_db, worker_task):
+    from sqlalchemy.exc import DBAPIError
+    from app.core.security import decode_access_token
+    worker_id = decode_access_token(worker_task['headers']['Authorization'].split()[1])[0]
+    worker = pg_db.get(User, worker_id)
+    worker.verification_status, worker.verified_at = 'not_submitted', None
+    pg_db.commit()
+    with pg_db.begin_nested():
+        pg_db.execute(text("SELECT set_config('app.demo_verified_user_id', '', true)"))
+        with pytest.raises(DBAPIError, match='GIG_VERIFICATION_REQUIRED'):
+            with pg_db.begin_nested():
+                pg_db.execute(text("SELECT gig.require_user_ready(:uid, 'worker')"), {'uid': worker.id})

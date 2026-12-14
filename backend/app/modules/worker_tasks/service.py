@@ -15,6 +15,8 @@ from sqlalchemy.exc import DBAPIError
 from sqlalchemy.orm import Session
 
 from app.modules.worker_tasks.schemas import ApplyRequest
+from app.modules.users.models import User
+from app.modules.verification.access import is_demo_verified
 
 SORTS = {
     "newest": "created_at desc",
@@ -45,7 +47,12 @@ DB_RULES = {
 
 def _act_as(db: Session, user_id: UUID) -> None:
     """Tell the database who is calling. Its functions and security rules read this."""
-    db.execute(text("select set_config('app.user_id', :uid, true)"), {"uid": str(user_id)})
+    user = db.get(User, user_id)
+    demo_id = str(user_id) if user is not None and is_demo_verified(user) else ''
+    # Transaction-local and set only after checking server-owned demo state.
+    db.execute(text("SELECT set_config('app.user_id', :uid, true), "
+                    "set_config('app.demo_verified_user_id', :demo_id, true)"),
+               {"uid": str(user_id), "demo_id": demo_id})
 
 
 def _raise_for_db_error(exc: DBAPIError) -> None:

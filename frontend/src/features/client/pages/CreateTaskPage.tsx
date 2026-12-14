@@ -9,15 +9,25 @@ function SignInLink() {
 
 export function CreateTaskPage() {
   const { state, retry } = useTaskSetup()
-  const { post, submit, reset } = useCreateTask()
+  const { post, submit, retryCheckout } = useCreateTask()
 
-  const showForm = state.status === 'ready' && post.status !== 'created'
+  if (post.status === 'checkout_error') {
+    return <section className="mx-auto max-w-xl rounded-2xl border border-[#d7e2de] bg-white p-6">
+      <h1 className="text-2xl font-semibold">Your job is saved</h1>
+      <p className="mt-3 text-sm text-[#526d65]">We couldn’t open shurjoPay checkout. Continue payment for this job below.</p>
+      <p role="alert" className="mt-3 text-sm text-red-700">{post.message}</p>
+      <Button className="mt-5" onClick={retryCheckout}>Retry checkout</Button>
+      <Link to={`/payments/jobs/${post.task.id}`} className="mt-4 block text-sm font-semibold text-[#12684f] underline">Check payment status</Link>
+    </section>
+  }
+
+  const showForm = state.status === 'ready'
 
   return (
     <section className={showForm ? '' : 'mx-auto max-w-[720px] rounded-2xl border border-[#d7e2de] bg-white p-5 sm:p-8 lg:p-10'}>
       {showForm && <p className="mb-3 text-[11px] font-semibold uppercase text-[#526d65]">Client workspace / New project</p>}
       <h1 className="text-3xl leading-tight font-semibold tracking-tight sm:text-4xl">
-        {post.status === 'created' ? 'Task created' : 'Lets Get it Done'}
+        Lets Get it Done
       </h1>
 
       {state.status === 'loading' && <p role="status" className="mt-3 text-sm text-[#526d65]">Loading task options…</p>}
@@ -34,15 +44,7 @@ export function CreateTaskPage() {
         </>
       )}
 
-      {state.status === 'ready' && (post.status === 'created' ? (
-        <div className="mt-5">
-          <p role="status" className="rounded-xl bg-[#e6f6f1] p-4 text-sm">
-            <strong>{post.task.title}</strong> was created with a budget of ৳{post.task.budget_tk.toLocaleString('en-BD')}.
-            {' '}Status: <span className="capitalize">{post.task.status}</span>.
-          </p>
-          <Button className="mt-5" onClick={reset}>Create another task</Button>
-        </div>
-      ) : (
+      {state.status === 'ready' && (
         <>
           <p className="mt-3 text-[15px] text-[#526d65]">A clear brief is the beginning of great work. Set your budget and choose when applications close.</p>
           {state.options.categories.length === 0 && <p role="status" className="mt-4 text-sm text-[#526d65]">No active categories are available yet.</p>}
@@ -57,7 +59,7 @@ export function CreateTaskPage() {
             )}
           />
         </>
-      ))}
+      )}
     </section>
   )
 }

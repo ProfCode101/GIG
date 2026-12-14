@@ -1,7 +1,7 @@
 import { Link, useLocation } from 'react-router'
 import { JobFilters } from '../components/JobFilters'
-import { useTaskBrowser, useTaskFilterOptions } from '../hooks'
 import { JobCard } from '../components/JobCard'
+import { useTaskBrowser, useTaskFilterOptions } from '../hooks'
 
 const buttonClass =
   'inline-flex min-h-10 items-center justify-center rounded-xl border border-[#d7e2de] bg-white px-4 text-sm font-semibold hover:bg-[#e6f6f1] disabled:cursor-not-allowed disabled:opacity-50'
@@ -29,7 +29,7 @@ export function BrowseJobsPage() {
   const location = useLocation()
   const detailBasePath = location.pathname.startsWith('/jobs') ? '/jobs' : '/tasks'
   const accessBlocked = /Please sign in|Please log in|identity must be verified|Only workers/i.test(taskBrowser.error)
-  const currentPage = Math.floor(taskBrowser.tasks.offset / taskBrowser.tasks.limit) + 1
+  const currentPage = 1
 
   return (
     <section aria-labelledby="jobs-title">
