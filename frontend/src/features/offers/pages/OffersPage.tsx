@@ -13,7 +13,7 @@ function AccessMessage({ error }: { error: string }) {
   const isSignIn = error.includes('Please sign in')
   return (
     <div role="alert" className="rounded-2xl border border-[#d7e2de] bg-white p-6 sm:p-8">
-      <h2 className="text-xl font-semibold">{isSignIn ? 'Sign in to view your offers' : 'Worker verification required'}</h2>
+      <h2 className="text-xl font-semibold">{isSignIn ? 'Sign in to view your applications' : 'Worker verification required'}</h2>
       <p className="mt-2 text-sm leading-relaxed text-[#526d65]">{error}</p>
       <Link to={isSignIn ? '/auth' : '/verification'} className="mt-5 inline-flex min-h-11 items-center rounded-xl bg-[#2bad80] px-5 text-sm font-semibold text-[#032f26] hover:bg-[#239f76]">
         {isSignIn ? 'Sign in' : 'Continue verification'}
@@ -27,7 +27,7 @@ export function OffersPage() {
   const [offerToView, setOfferToView] = useState<string | null>(null)
   const [withdrawingId, setWithdrawingId] = useState<string | null>(null)
   const [withdrawError, setWithdrawError] = useState('')
-  const accessBlocked = offers.error.includes('Please sign in') || offers.error.includes('verified Worker account')
+  const accessBlocked = offers.error.includes('Please sign in') || offers.error.includes('identity must be verified')
   const currentPage = Math.floor(offers.offset / offers.pageSize) + 1
 
   async function handleWithdraw(offerId: string) {
@@ -48,8 +48,8 @@ export function OffersPage() {
       <div className="flex flex-col justify-between gap-5 border-b border-[#d7e2de] pb-7 sm:flex-row sm:items-end">
         <div>
           <span className="inline-flex rounded-full bg-[#baf3e9] px-3 py-1.5 text-xs font-semibold uppercase tracking-wide text-[#063830]">Worker workspace</span>
-          <h1 id="offers-title" className="mt-4 text-3xl font-semibold tracking-tight sm:text-4xl">My offers</h1>
-          <p className="mt-3 max-w-2xl text-sm leading-relaxed text-[#526d65]">Track the offers you’ve sent and see when clients respond.</p>
+          <h1 id="offers-title" className="mt-4 text-3xl font-semibold tracking-tight sm:text-4xl">My applications</h1>
+          <p className="mt-3 max-w-2xl text-sm leading-relaxed text-[#526d65]">Track the applications you’ve sent and see when clients respond.</p>
         </div>
         <div className="flex gap-3">
           <Link to="/tasks" className={buttonClass}>Find tasks</Link>
@@ -63,8 +63,8 @@ export function OffersPage() {
         <>
           <div className="mt-6 flex flex-wrap items-end justify-between gap-4">
             <div>
-              <h2 className="text-xl font-semibold">Offers you’ve sent</h2>
-              <p className="mt-1 text-sm text-[#526d65]">You can withdraw an offer while it is still pending.</p>
+              <h2 className="text-xl font-semibold">Applications you’ve sent</h2>
+              <p className="mt-1 text-sm text-[#526d65]">You can withdraw an application while it is still pending.</p>
             </div>
             <label className="text-sm font-semibold">
               Filter status
@@ -95,8 +95,8 @@ export function OffersPage() {
             </>
           ) : (
             <div className="mt-5 rounded-2xl border border-dashed border-[#b8d5ca] bg-white p-10 text-center">
-              <h3 className="text-lg font-semibold">No offers yet</h3>
-              <p className="mt-2 text-sm text-[#526d65]">When you apply for a task, your offer will appear here.</p>
+              <h3 className="text-lg font-semibold">No applications yet</h3>
+              <p className="mt-2 text-sm text-[#526d65]">When you apply for a job, your application will appear here.</p>
               <Link to="/tasks" className="mt-4 inline-block text-sm font-semibold text-[#12684f] hover:underline">Browse available tasks</Link>
             </div>
           )}

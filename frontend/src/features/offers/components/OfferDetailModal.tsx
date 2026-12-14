@@ -21,8 +21,8 @@ export function OfferDetailModal({ offerId, onClose }: OfferDetailModalProps) {
       <section role="dialog" aria-modal="true" aria-labelledby="offer-detail-title" className="max-h-[90dvh] w-full max-w-xl overflow-y-auto rounded-t-3xl bg-[#f7faf9] p-5 shadow-2xl sm:rounded-3xl sm:p-8">
         <div className="flex items-start justify-between gap-4">
           <div>
-            <p className="text-xs font-semibold uppercase tracking-wide text-[#12684f]">Offer details</p>
-            <h2 id="offer-detail-title" className="mt-2 text-2xl font-semibold">Your offer</h2>
+            <p className="text-xs font-semibold uppercase tracking-wide text-[#12684f]">Application details</p>
+            <h2 id="offer-detail-title" className="mt-2 text-2xl font-semibold">Your application</h2>
           </div>
           <button type="button" onClick={onClose} aria-label="Close offer details" className="grid size-10 shrink-0 place-items-center rounded-full border border-[#d7e2de] bg-white text-xl hover:bg-[#e6f6f1]">×</button>
         </div>
@@ -35,8 +35,7 @@ export function OfferDetailModal({ offerId, onClose }: OfferDetailModalProps) {
               Sent {formatDate(offer.applied_at)} · <span className="font-semibold capitalize text-[#12684f]">{offerStatusLabel(offer.status)}</span>
             </p>
             <dl className="mt-5 grid grid-cols-2 gap-4 rounded-2xl bg-white p-4 text-sm">
-              <div><dt className="text-xs text-[#526d65]">Your offer</dt><dd className="mt-1 font-semibold">৳{offer.bid_taka.toLocaleString('en-BD')}</dd></div>
-              <div><dt className="text-xs text-[#526d65]">Task budget</dt><dd className="mt-1 font-semibold">৳{offer.job_budget_taka.toLocaleString('en-BD')}</dd></div>
+              <div><dt className="text-xs text-[#526d65]">Fixed task budget</dt><dd className="mt-1 font-semibold">৳{offer.job_budget_taka.toLocaleString('en-BD')}</dd></div>
               <div><dt className="text-xs text-[#526d65]">Delivery estimate</dt><dd className="mt-1 font-semibold">{offer.delivery_value} {offer.delivery_unit}</dd></div>
               <div><dt className="text-xs text-[#526d65]">Task status</dt><dd className="mt-1 font-semibold capitalize">{offer.job_status.replaceAll('_', ' ')}</dd></div>
             </dl>

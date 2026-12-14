@@ -26,7 +26,7 @@ import {
   VerificationStatusPage,
 } from '../features/verification'
 import { MainLayout } from '../shared/components/MainLayout'
-import { BrowseJobsPage } from '../features/tasks'
+import { BrowseJobsPage, JobDetailPage } from '../features/tasks'
 import { OffersPage } from '../features/offers'
 
 export function AppRoutes() {
@@ -51,6 +51,8 @@ export function AppRoutes() {
           </Route>
         </Route>
         <Route path="jobs" element={<BrowseJobsPage />} />
+        <Route path="tasks" element={<BrowseJobsPage />} />
+        <Route path="jobs/:jobId" element={<JobDetailPage />} />
         <Route path="tasks" element={<BrowseJobsPage />} />
         <Route path="offers" element={<OffersPage />} />
         <Route path="tasks/new" element={<CreateTaskPage />} />

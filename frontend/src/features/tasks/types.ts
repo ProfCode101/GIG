@@ -1,10 +1,12 @@
 import type { OfferStatus } from '../offers/types'
+import type { Division } from '../profile'
 
 export type TaskSort = 'newest' | 'oldest' | 'budget_high' | 'budget_low' | 'deadline'
 
 export type TaskFilters = {
   q: string
   categoryId: string
+  divisionId: string
   districtId: string
   areaId: string
   remote: 'any' | 'remote' | 'onsite'
@@ -16,6 +18,7 @@ export type TaskFilters = {
 export type TaskQuery = {
   q?: string
   category_id?: number
+  division_id?: number
   district_id?: number
   area_id?: number
   remote?: boolean
@@ -48,6 +51,17 @@ export type TaskListResponse = {
   total: number
   limit: number
   offset: number
+}
+
+export type TaskCategory = {
+  id: number
+  parent_id: number | null
+  name_en: string
+}
+
+export type TaskFilterOptions = {
+  categories: TaskCategory[]
+  divisions: Division[]
 }
 
 export type TaskSkill = {

@@ -1,3 +1,3 @@
 export { ProfilePage } from './pages/ProfilePage'
-export { fetchSkillCatalog } from './api'
-export type { Skill } from './types'
+export { fetchDivisions, fetchSkillCatalog } from './api'
+export type { Division, Skill } from './types'

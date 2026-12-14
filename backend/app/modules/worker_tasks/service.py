@@ -97,6 +97,7 @@ def browse_tasks(
     *,
     q: str | None,
     category_id: int | None,
+    division_id: int | None,
     district_id: int | None,
     area_id: int | None,
     remote: bool | None,
@@ -118,6 +119,9 @@ def browse_tasks(
     if category_id is not None:
         where.append("category_id = :category_id")
         params["category_id"] = category_id
+    if division_id is not None:
+        where.append("division_id = :division_id")
+        params["division_id"] = division_id
     if district_id is not None:
         where.append("district_id = :district_id")
         params["district_id"] = district_id
@@ -212,7 +216,7 @@ def get_application(db: Session, user_id: UUID, application_id: UUID) -> dict:
         db.execute(
             text(
                 """select p.id as application_id, p.job_id, j.title as job_title, j.status as job_status,
-                          p.cover_letter as message, p.bid_poisha, j.budget_poisha as job_budget_poisha,
+                          p.cover_letter as message, j.budget_poisha as job_budget_poisha,
                           p.delivery_value, p.delivery_unit, p.status, p.rejection_reason,
                           p.created_at as applied_at, p.withdrawn_at
                    from gig.proposals p join gig.jobs j on j.id = p.job_id
@@ -232,7 +236,6 @@ def get_application(db: Session, user_id: UUID, application_id: UUID) -> dict:
         "job_title": row["job_title"],
         "job_status": row["job_status"],
         "message": row["message"],
-        "bid_taka": row["bid_poisha"] // 100,
         "job_budget_taka": row["job_budget_poisha"] // 100,
         "delivery_value": row["delivery_value"],
         "delivery_unit": row["delivery_unit"],
@@ -257,13 +260,8 @@ def apply_to_task(db: Session, user_id: UUID, job_id: UUID, data: ApplyRequest) 
     if job is None:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "This task was not found or is no longer open")
 
-    # Defaults: the full budget, and the task's own duration
-    bid_poisha = data.bid_taka * 100 if data.bid_taka is not None else job["budget_poisha"]
-    if bid_poisha > job["budget_poisha"]:
-        raise HTTPException(
-            status.HTTP_422_UNPROCESSABLE_CONTENT,
-            f"Your price cannot be higher than the task budget ({job['budget_poisha'] // 100} taka)",
-        )
+    # Proposals retain the task budget as their amount for compatibility with the payment model.
+    bid_poisha = job["budget_poisha"]
     delivery_value = data.delivery_value if data.delivery_value is not None else job["duration_value"]
     delivery_unit = data.delivery_unit if data.delivery_unit is not None else job["duration_unit"]
 
@@ -312,7 +310,7 @@ def list_my_applications(
     rows = (
         db.execute(
             text(
-                f"""select proposal_id, job_id, title, job_status, proposal_status, bid_poisha,
+                f"""select proposal_id, job_id, title, job_status, proposal_status,
                            budget_poisha, delivery_value, delivery_unit, applied_at, deadline_at, can_withdraw
                     from gig.v_worker_applications
                     where {where}
@@ -331,7 +329,6 @@ def list_my_applications(
             "job_title": r["title"],
             "job_status": r["job_status"],
             "status": r["proposal_status"],
-            "bid_taka": r["bid_poisha"] // 100,
             "job_budget_taka": r["budget_poisha"] // 100,
             "delivery_value": r["delivery_value"],
             "delivery_unit": r["delivery_unit"],
