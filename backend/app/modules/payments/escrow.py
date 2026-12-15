@@ -16,22 +16,29 @@ from .service import account, transfer, now
 
 
 def actor(db, role, user_id):
-    db.execute(text("SELECT set_config('app.actor_role', :role, true), set_config('app.user_id', :user_id, true)"), {'role': role, 'user_id': str(user_id)})
+    # SQLAlchemy versions that autoflush textual SQL must not save a partially
+    # assembled lifecycle transition before its actor/status are ready.
+    with db.no_autoflush:
+        db.execute(text("SELECT set_config('app.actor_role', :role, true), set_config('app.user_id', :user_id, true)"), {'role': role, 'user_id': str(user_id)})
 
 
 def change_status(db, job, status, role, user_id):
-    actor(db, role, user_id)
-    triggered = db.scalar(text("SELECT EXISTS(SELECT 1 FROM pg_trigger WHERE tgrelid='gig.jobs'::regclass AND tgname='jobs_status_log_upd' AND NOT tgisinternal)"))
-    if not triggered:
-        db.add(JobStatusHistory(job_id=job.id, from_status=job.status, to_status=status, actor_role=role, actor_user_id=user_id))
-        job.status_changed_at = now()
-        job.version += 1
-    job.status = status
+    # Job status and its dependent fields must reach PostgreSQL in one UPDATE.
+    # Keep actor setup AND the trigger lookup inside this block: either query
+    # could otherwise flush the hired fields while the job is still funded.
+    with db.no_autoflush:
+        actor(db, role, user_id)
+        triggered = db.scalar(text("SELECT EXISTS(SELECT 1 FROM pg_trigger WHERE tgrelid='gig.jobs'::regclass AND tgname='jobs_status_log_upd' AND NOT tgisinternal)"))
+        if not triggered:
+            db.add(JobStatusHistory(job_id=job.id, from_status=job.status, to_status=status, actor_role=role, actor_user_id=user_id))
+            job.status_changed_at = now()
+            job.version += 1
+        job.status = status
 
 
 def load(db, job_id, user_id, role):
     job = db.scalar(select(Job).where(Job.id == job_id, Job.deleted_at.is_(None)).with_for_update().execution_options(populate_existing=True))
-    if job is None or (job.client_user_id if role == 'client' else job.hired_worker_user_id) != user_id:
+    if job is None or (role == 'worker' and job.moderation_status == 'bad') or (job.client_user_id if role == 'client' else job.hired_worker_user_id) != user_id:
         raise HTTPException(404, 'Job not found')
     e = db.scalar(select(Escrow).where(Escrow.job_id == job.id).with_for_update().execution_options(populate_existing=True))
     if e is None:
@@ -74,6 +81,8 @@ def hire(db, user_id, job_id, proposal_id):
     if job.hired_proposal_id == proposal_id:
         return job
     require(job, e, {'funded'})
+    if job.moderation_status == 'bad':
+        raise HTTPException(409, 'This job was rejected by moderation; cancel it to refund the budget')
     if job.hire_by_at <= now():
         raise HTTPException(409, 'The hiring window has closed')
     proposal = db.scalar(select(Proposal).where(Proposal.id == proposal_id, Proposal.job_id == job.id).with_for_update())
@@ -224,7 +233,7 @@ def payout(db, user_id, job_id):
 
 def workspace(db, user_id, job_id):
     job = db.get(Job, job_id)
-    if job is None or job.deleted_at or user_id not in {job.client_user_id, job.hired_worker_user_id}:
+    if job is None or job.deleted_at or user_id not in {job.client_user_id, job.hired_worker_user_id} or (user_id != job.client_user_id and job.moderation_status == 'bad'):
         raise HTTPException(404, 'Job not found')
     is_client = user_id == job.client_user_id
     e = db.scalar(select(Escrow).where(Escrow.job_id == job.id))

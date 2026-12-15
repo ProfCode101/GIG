@@ -1,3 +1,5 @@
+import asyncio
+from contextlib import asynccontextmanager, suppress
 from collections.abc import Iterator
 from typing import Annotated
 
@@ -42,7 +44,19 @@ def health_check(db: Annotated[Session, Depends(get_db)]) -> dict[str, str]:
     return {"status": "ok"}
 
 
-app = FastAPI()
+@asynccontextmanager
+async def lifespan(app):
+    from app.modules.moderation.service import worker_loop
+    task = asyncio.create_task(worker_loop())
+    try:
+        yield
+    finally:
+        task.cancel()
+        with suppress(asyncio.CancelledError):
+            await task
+
+
+app = FastAPI(lifespan=lifespan)
 app.add_exception_handler(UserError, handle_user_error)
 app.include_router(router)
 app.include_router(users_router)

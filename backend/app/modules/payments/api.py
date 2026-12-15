@@ -54,7 +54,7 @@ def reconcile(job_id: UUID, user: CurrentUser, db: Database):
 @router.get('/mine')
 def my_funding_jobs(user: CurrentUser, db: Database):
     jobs = db.scalars(select(Job).where(Job.client_user_id == user.id, Job.deleted_at.is_(None)).order_by(Job.created_at.desc()).limit(100))
-    return [{'id': j.id, 'title': j.title, 'status': j.status} for j in jobs]
+    return [{'id': j.id, 'title': j.title, 'status': j.status, 'moderation_status': j.moderation_status, 'moderation_state': j.moderation_state, 'moderation_reason': j.moderation_reason, 'moderation_configured': bool(settings.GEMINI_API_KEY)} for j in jobs]
 
 
 # Lifecycle operations use the same authenticated actor and lock the job before money moves.
@@ -111,7 +111,7 @@ def simulated_payout(job_id: UUID, user: CurrentUser, db: Database):
 
 @router.get('/worker-jobs')
 def worker_escrow_jobs(user: CurrentUser, db: Database):
-    jobs = db.scalars(select(Job).where(Job.hired_worker_user_id == user.id, Job.deleted_at.is_(None)).order_by(Job.created_at.desc()).limit(100))
+    jobs = db.scalars(select(Job).where(Job.hired_worker_user_id == user.id, Job.deleted_at.is_(None), Job.moderation_status.is_distinct_from('bad')).order_by(Job.created_at.desc()).limit(100))
     return [{'id': j.id, 'title': j.title, 'status': j.status} for j in jobs]
 
 
@@ -119,3 +119,17 @@ def worker_escrow_jobs(user: CurrentUser, db: Database):
 def simulated_refund(job_id: UUID, refund_id: UUID, user: CurrentUser, db: Database):
     escrow.settle_pending_refund(db, user.id, job_id, refund_id)
     return escrow.workspace(db, user.id, job_id)
+
+
+@router.post('/jobs/{job_id}/retry-moderation')
+def retry_moderation(job_id: UUID, user: CurrentUser, db: Database):
+    job = db.scalar(select(Job).where(Job.id == job_id, Job.client_user_id == user.id).with_for_update())
+    if job is None:
+        raise HTTPException(404, 'Job not found')
+    if not settings.GEMINI_API_KEY:
+        raise HTTPException(503, 'Gemini moderation is not configured')
+    if job.moderation_state != 'failed' or job.moderation_status is not None:
+        raise HTTPException(409, 'Only failed reviews without a verdict can be retried')
+    job.moderation_state, job.moderation_attempts, job.moderation_error = 'pending', 0, None
+    db.commit()
+    return {'queued': True}

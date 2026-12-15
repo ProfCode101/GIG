@@ -44,6 +44,10 @@ BROWSABLE = "status = 'funded' AND deleted_at IS NULL"
 class Job(Base):
     __tablename__ = "jobs"
     __table_args__ = (
+        CheckConstraint("moderation_status IN ('good','suspicious','bad')", name="jobs_moderation_status"),
+        CheckConstraint("moderation_state IN ('not_requested','pending','processing','completed','failed')", name="jobs_moderation_state"),
+        CheckConstraint("moderation_attempts >= 0", name="jobs_moderation_attempts"),
+        Index("jobs_moderation_queue", "moderation_state", "moderation_started_at"),
         CheckConstraint("char_length(btrim(title)) > 0"),
         CheckConstraint("char_length(btrim(description)) BETWEEN 1 AND 5000"),
         CheckConstraint("budget_poisha > 0 AND budget_poisha % 100 = 0"),
@@ -135,6 +139,15 @@ class Job(Base):
         Index("jobs_no_show_due", "start_by_at", postgresql_where=text("status = 'assigned'")),
         Index("jobs_auto_release_due", "auto_release_at", postgresql_where=text("status = 'completed'")),
     )
+
+    moderation_status: Mapped[str | None] = mapped_column(String(10))
+    moderation_state: Mapped[str] = mapped_column(String(16), server_default=text("'not_requested'"))
+    moderation_reason: Mapped[str | None] = mapped_column(Text)
+    moderation_error: Mapped[str | None] = mapped_column(String(80))
+    moderation_model: Mapped[str | None] = mapped_column(String(100))
+    moderation_attempts: Mapped[int] = mapped_column(Integer, server_default=text("0"))
+    moderation_started_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    moderation_checked_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
 
     id: Mapped[UUID] = mapped_column(Uuid, primary_key=True, server_default=text("gen_random_uuid()"))
     client_user_id: Mapped[UUID] = mapped_column(Uuid, ForeignKey("client_profiles.user_id", ondelete="RESTRICT"))

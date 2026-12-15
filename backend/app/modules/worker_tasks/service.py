@@ -227,7 +227,7 @@ def get_application(db: Session, user_id: UUID, application_id: UUID) -> dict:
                           p.delivery_value, p.delivery_unit, p.status, p.rejection_reason,
                           p.created_at as applied_at, p.withdrawn_at
                    from gig.proposals p join gig.jobs j on j.id = p.job_id
-                   where p.id = :id and p.worker_user_id = :uid"""
+                   where p.id = :id and p.worker_user_id = :uid and j.moderation_status IS DISTINCT FROM 'bad'"""
             ),
             {"id": application_id, "uid": user_id},
         )
@@ -307,7 +307,7 @@ def list_my_applications(
     db: Session, user_id: UUID, *, status_filter: str | None, limit: int, offset: int
 ) -> dict:
     _act_as(db, user_id)
-    where = "worker_user_id = :uid"
+    where = "worker_user_id = :uid AND NOT EXISTS (SELECT 1 FROM gig.jobs mj WHERE mj.id = job_id AND mj.moderation_status = 'bad')"
     params: dict = {"uid": user_id}
     if status_filter:
         where += " and proposal_status = :status"
