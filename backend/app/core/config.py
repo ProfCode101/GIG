@@ -23,6 +23,9 @@ class Settings:
     PAYMENT_BACKEND_URL = getenv("PAYMENT_BACKEND_URL", "http://localhost:8000").rstrip("/")
     PAYMENT_FRONTEND_URL = getenv("PAYMENT_FRONTEND_URL", "http://localhost:5173").rstrip("/")
 
+    GEMINI_API_KEY = getenv("GEMINI_API_KEY") or None
+    GEMINI_MODERATION_MODEL = getenv("GEMINI_MODERATION_MODEL", "gemini-3.5-flash-lite")
+
     # Email (Brevo transactional HTTP API)
     BREVO_API_KEY: str | None = getenv("BREVO_API_KEY") or None
     MAIL_FROM: str | None = getenv("MAIL_FROM") or None

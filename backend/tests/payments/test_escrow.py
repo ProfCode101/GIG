@@ -208,3 +208,121 @@ def test_demo_disabled_worker_cannot_be_hired(funded, monkeypatch):
     with pytest.raises(HTTPException) as err:
         escrow.hire(db, c.id, job.id, pr.id)
     assert err.value.status_code == 409
+
+
+@pytest.mark.parametrize('verdict', ['good', 'suspicious', 'bad'])
+def test_gemini_queue_persists_verdict_after_funding(funded, monkeypatch, verdict):
+    from contextlib import contextmanager
+    from app.core.config import settings
+    from app.integrations.gemini import Verdict
+    from app.modules.moderation import service as moderation
+    db, c, w, other, job, pr = funded
+    assert job.moderation_state == 'pending' and job.moderation_status is None
+    @contextmanager
+    def factory():
+        yield db
+    calls = []
+    def classify(title, description):
+        calls.append((title, description))
+        return Verdict(status=verdict, reason='Example reason')
+    monkeypatch.setattr(settings, 'GEMINI_API_KEY', 'fake-test-key')
+    monkeypatch.setattr(moderation, 'classify', classify)
+    assert moderation.run_one(factory, only_job_id=job.id)
+    db.refresh(job)
+    assert job.moderation_status == verdict and job.moderation_state == 'completed'
+    assert job.moderation_checked_at is not None and job.moderation_attempts == 1
+    assert not moderation.run_one(factory, only_job_id=job.id)
+    assert calls == [(job.title, job.description)]
+
+
+def test_moderation_failure_retries_without_fabricating_verdict(funded, monkeypatch):
+    from contextlib import contextmanager
+    from app.core.config import settings
+    from app.integrations.gemini import ModerationUnavailable, Verdict
+    from app.modules.moderation import service as moderation
+    db, c, w, other, job, pr = funded
+    @contextmanager
+    def factory():
+        yield db
+    monkeypatch.setattr(settings, 'GEMINI_API_KEY', 'fake-test-key')
+    def unavailable(*_):
+        raise ModerationUnavailable('gemini_http_429')
+    monkeypatch.setattr(moderation, 'classify', unavailable)
+    assert moderation.run_one(factory, only_job_id=job.id)
+    db.refresh(job)
+    assert job.moderation_status is None and job.moderation_state == 'failed'
+    assert job.moderation_error == 'gemini_http_429'
+    assert not moderation.run_one(factory, only_job_id=job.id)  # backoff
+    job.moderation_started_at = service.now() - timedelta(minutes=2)
+    db.commit()
+    monkeypatch.setattr(moderation, 'classify', lambda *_: Verdict(status='suspicious', reason='Needs review'))
+    assert moderation.run_one(factory, only_job_id=job.id)
+    db.refresh(job)
+    assert job.moderation_status == 'suspicious' and job.moderation_attempts == 2
+
+
+@pytest.mark.parametrize('verdict', [None, 'good', 'suspicious', 'bad'])
+def test_worker_visibility_and_owner_moderation_dashboard(pg_client, funded, monkeypatch, verdict):
+    from app.core.config import settings
+    from app.core.security import create_access_token
+    monkeypatch.setattr(settings, 'JWT_SECRET_KEY', 'moderation-api-test-key')
+    db, c, w, other, job, pr = funded
+    job.moderation_status = verdict
+    job.moderation_reason = 'A test classification reason' if verdict else None
+    job.moderation_state = 'completed' if verdict else 'pending'
+    db.commit()
+    def headers(user):
+        return {'Authorization': f'Bearer {create_access_token(user.id)}'}
+    worker, owner = headers(w), headers(c)
+    allowed = verdict != 'bad'
+    feed = pg_client.get('/worker/tasks', headers=worker)
+    assert (str(job.id) in {j['id'] for j in feed.json()['items']}) is allowed
+    assert pg_client.get(f'/worker/tasks/{job.id}', headers=worker).status_code == (200 if allowed else 404)
+    assert pg_client.get(f'/jobs/{job.id}', headers=worker).status_code == (200 if allowed else 404)
+    assert pg_client.get(f'/worker/applications/{pr.id}', headers=worker).status_code == (200 if allowed else 404)
+    applications = pg_client.get('/worker/applications', headers=worker).json()
+    assert (str(pr.id) in {r['application_id'] for r in applications['items']}) is allowed
+    generic = pg_client.get('/jobs?limit=100', headers=worker).json()
+    assert (str(job.id) in {j['id'] for j in generic}) is allowed
+    assert pg_client.get(f'/jobs/{job.id}', headers=owner).status_code == 200
+    dashboard = pg_client.get('/payments/mine', headers=owner).json()
+    own = next(j for j in dashboard if j['id'] == str(job.id))
+    assert own['moderation_status'] == verdict
+    if not allowed:
+        assert pg_client.post(f'/worker/tasks/{job.id}/apply', json={'message': 'Apply to hidden job'}, headers=worker).status_code == 404
+        assert pg_client.post(f'/payments/jobs/{job.id}/hire', json={'proposal_id': str(pr.id)}, headers=owner).status_code == 409
+        assert pg_client.post(f'/payments/jobs/{job.id}/retry-moderation', headers=owner).status_code in {409, 503}
+
+
+@pytest.mark.parametrize('cancel_before_start', [False, True])
+def test_lifecycle_with_textual_sql_autoflush(funded, monkeypatch, cancel_before_start):
+    """Reproduce container SQLAlchemy behavior: even text queries trigger a flush."""
+    db, c, w, other, job, pr = funded
+    execute, scalar = db.execute, db.scalar
+
+    def autoflush_execute(*args, **kwargs):
+        if db.autoflush:
+            db.flush()
+        return execute(*args, **kwargs)
+
+    def autoflush_scalar(*args, **kwargs):
+        if db.autoflush:
+            db.flush()
+        return scalar(*args, **kwargs)
+
+    monkeypatch.setattr(db, 'execute', autoflush_execute)
+    monkeypatch.setattr(db, 'scalar', autoflush_scalar)
+    escrow.hire(db, c.id, job.id, pr.id)
+    db.refresh(job)
+    assert job.status == 'assigned' and job.hired_worker_user_id == w.id
+    assert job.hired_proposal_id == pr.id and job.hired_proposal_status == 'accepted'
+    if cancel_before_start:
+        escrow.cancel(db, c.id, job.id)
+        assert job.status == 'cancelled'
+    else:
+        escrow.start(db, w.id, job.id)
+        escrow.complete(db, w.id, job.id, 'Completed work under strict autoflush')
+        escrow.approve(db, c.id, job.id)
+        assert job.status == 'payment_released'
+        assert escrow.payout(db, w.id, job.id).status == 'succeeded'
+    assert_balanced(db, job.id)

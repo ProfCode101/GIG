@@ -108,6 +108,7 @@ def process(db, data):
             tx = transfer(db, p, 'HOLD', client, account(db, 'job_escrow', job=job.id), p.escrow_amount_poisha)
             escrow.status, escrow.deposited_poisha, escrow.held_poisha, escrow.funded_at = 'held', p.escrow_amount_poisha, p.escrow_amount_poisha, now()
             job.status = 'funded'
+            job.moderation_state = 'pending'
             db.add(Receipt(kind='client_payment', user_id=p.client_user_id, job_id=job.id, payment_id=p.id, ledger_transaction_id=tx, gross_poisha=p.amount_poisha, gateway_charge_poisha=p.gateway_charge_poisha, net_poisha=p.escrow_amount_poisha))
         else:
             tx = transfer(db, p, 'UNALLOCATED_REFUND', client, account(db, 'client_refund_payable', owner=p.client_user_id), p.escrow_amount_poisha)

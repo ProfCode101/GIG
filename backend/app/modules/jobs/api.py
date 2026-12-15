@@ -26,12 +26,12 @@ def list_jobs(
     limit: Annotated[int, Query(ge=1, le=100)] = 20,
     offset: Annotated[int, Query(ge=0)] = 0,
 ):
-    return service.list_jobs(db, limit=limit, offset=offset)
+    return service.list_jobs(db, limit=limit, offset=offset, user_id=_user.id)
 
 
 @router.get("/{job_id}", response_model=JobRead)
 def get_job(job_id: UUID, _user: CurrentUser, db: Database):
-    return service.get_job(db, job_id)
+    return service.get_job(db, job_id, user_id=_user.id)
 
 
 @router.patch("/{job_id}")
