@@ -7,8 +7,8 @@ Every insert uses ON CONFLICT DO NOTHING, so running it on a database that alrea
 
 from alembic import op
 
-revision = "0010_review_notification_seed"
-down_revision = "0009_worker_task_applications"
+revision = "0013_review_notification_seed"
+down_revision = "0012_job_moderation"
 branch_labels = None
 depends_on = None
 
