@@ -23,6 +23,8 @@ export const initialJobFilters: JobFilters = {
   sort: 'newest',
 }
 
+
+
 function optionalNumber(value: string): number | undefined {
   if (!value) return undefined
   const parsed = Number(value)

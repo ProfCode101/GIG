@@ -1,7 +1,7 @@
 import { Link, useLocation } from 'react-router'
 import { JobFilters } from '../components/JobFilters'
-import { useTaskBrowser, useTaskFilterOptions } from '../hooks'
 import { JobCard } from '../components/JobCard'
+import { useTaskBrowser, useTaskFilterOptions } from '../hooks'
 
 const buttonClass =
   'inline-flex min-h-10 items-center justify-center rounded-xl border border-[#d7e2de] bg-white px-4 text-sm font-semibold hover:bg-[#e6f6f1] disabled:cursor-not-allowed disabled:opacity-50'

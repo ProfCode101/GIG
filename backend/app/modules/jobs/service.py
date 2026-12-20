@@ -97,12 +97,12 @@ def _visible_jobs():
     return select(Job).options(selectinload(Job.skill_links)).where(Job.deleted_at.is_(None))
 
 
-def list_jobs(db: Session, *, limit: int, offset: int) -> list[Job]:
-    return list(db.scalars(_visible_jobs().order_by(Job.created_at.desc(), Job.id.desc()).limit(limit).offset(offset)))
+def list_jobs(db: Session, *, limit: int, offset: int, user_id: UUID | None = None) -> list[Job]:
+    return list(db.scalars(_visible_jobs().where((Job.moderation_status.is_distinct_from('bad')) | (Job.client_user_id == user_id)).order_by(Job.created_at.desc(), Job.id.desc()).limit(limit).offset(offset)))
 
 
-def get_job(db: Session, job_id: UUID) -> Job:
-    job = db.scalar(_visible_jobs().where(Job.id == job_id))
+def get_job(db: Session, job_id: UUID, user_id: UUID | None = None) -> Job:
+    job = db.scalar(_visible_jobs().where(Job.id == job_id, (Job.moderation_status.is_distinct_from('bad')) | (Job.client_user_id == user_id)))
     if job is None:
         raise HTTPException(404, "Task not found")
     return job

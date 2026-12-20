@@ -224,7 +224,7 @@ def test_confirmation_upserts_encrypted_edits(pg_client, pg_db, monkeypatch):
     }
 
 
-def test_demo_verified_worker_can_browse_but_cannot_apply(demo, monkeypatch):
+def test_demo_verified_worker_can_browse_and_apply(demo, monkeypatch):
     from app.modules.worker_tasks import service as worker_tasks
 
     client, user, _ = demo
@@ -243,7 +243,15 @@ def test_demo_verified_worker_can_browse_but_cannot_apply(demo, monkeypatch):
 
     user.email_verified_at = datetime.now(timezone.utc)
     assert client.get("/worker/tasks").status_code == 200
-    assert client.post(f"/worker/tasks/{uuid4()}/apply", json={"message": "I can help"}).status_code == 403
+    # The verification dependency now lets the same demo result reach application handling.
+    called = []
+    from fastapi import HTTPException
+    def reached_application(*args):
+        called.append(True)
+        raise HTTPException(404, "Task not found")
+    monkeypatch.setattr(worker_tasks, "apply_to_task", reached_application)
+    assert client.post(f"/worker/tasks/{uuid4()}/apply", json={"message": "I can help"}).status_code == 404
+    assert called
 
     monkeypatch.setenv("VERIFICATION_DEMO_ENABLED", "0")
     assert client.get("/worker/tasks").status_code == 403

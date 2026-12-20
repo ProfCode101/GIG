@@ -1,3 +1,5 @@
+import asyncio
+from contextlib import asynccontextmanager, suppress
 from collections.abc import Iterator
 from typing import Annotated
 
@@ -21,6 +23,7 @@ from app.modules.profiles.service import ProfileError
 from app.modules.worker_tasks.api import router as worker_tasks_router
 from app.modules.reviews.api import router as reviews_router
 from app.modules.notifications.api import router as notifications_router
+from app.modules.payments.api import router as payments_router
 
 router = APIRouter()
 
@@ -44,7 +47,19 @@ def health_check(db: Annotated[Session, Depends(get_db)]) -> dict[str, str]:
     return {"status": "ok"}
 
 
-app = FastAPI()
+@asynccontextmanager
+async def lifespan(app):
+    from app.modules.moderation.service import worker_loop
+    task = asyncio.create_task(worker_loop())
+    try:
+        yield
+    finally:
+        task.cancel()
+        with suppress(asyncio.CancelledError):
+            await task
+
+
+app = FastAPI(lifespan=lifespan)
 app.add_exception_handler(UserError, handle_user_error)
 app.include_router(router)
 app.include_router(users_router)
@@ -59,3 +74,4 @@ app.include_router(catalog_router)
 app.include_router(locations_router)
 app.include_router(reviews_router)
 app.include_router(notifications_router)
+app.include_router(payments_router)
