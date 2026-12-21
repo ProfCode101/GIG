@@ -53,8 +53,8 @@ export function AppRoutes() {
           </Route>
         </Route>
         <Route path="jobs" element={<BrowseJobsPage />} />
-        <Route path="tasks" element={<BrowseJobsPage />} />
         <Route path="jobs/:jobId" element={<JobDetailPage />} />
+        <Route path="tasks" element={<BrowseJobsPage />} />
         <Route path="tasks/:jobId" element={<JobDetailPage />} />
         <Route path="offers" element={<OffersPage />} />
         <Route path="tasks/new" element={<CreateTaskPage />} />

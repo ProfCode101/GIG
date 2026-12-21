@@ -54,7 +54,6 @@ export function useTaskBrowser() {
     let active = true
     listTasks(toTaskQuery(appliedFilters, offset, pageSize))
       .then((result) => {
-        console.log(result)
         if (active) setTasks(result)
       })
       .catch((requestError: unknown) => {

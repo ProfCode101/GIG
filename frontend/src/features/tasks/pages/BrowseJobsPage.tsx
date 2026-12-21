@@ -29,7 +29,7 @@ export function BrowseJobsPage() {
   const location = useLocation()
   const detailBasePath = location.pathname.startsWith('/jobs') ? '/jobs' : '/tasks'
   const accessBlocked = /Please sign in|Please log in|identity must be verified|Only workers/i.test(taskBrowser.error)
-  const currentPage = 1
+  const currentPage = Math.floor(taskBrowser.tasks.offset / taskBrowser.tasks.limit) + 1
 
   return (
     <section aria-labelledby="jobs-title">

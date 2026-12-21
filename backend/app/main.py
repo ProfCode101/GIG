@@ -21,6 +21,9 @@ from app.modules.locations.api import router as locations_router
 from app.modules.profiles.api import router as profiles_router
 from app.modules.profiles.service import ProfileError
 from app.modules.worker_tasks.api import router as worker_tasks_router
+from app.modules.reviews.api import router as reviews_router
+from app.modules.notifications.api import router as notifications_router
+from app.modules.payments.api import router as payments_router
 
 router = APIRouter()
 
@@ -69,8 +72,8 @@ app.include_router(worker_tasks_router)
 app.include_router(jobs_router)
 app.include_router(catalog_router)
 app.include_router(locations_router)
-
-from app.modules.payments.api import router as payments_router
+app.include_router(reviews_router)
+app.include_router(notifications_router)
 app.include_router(payments_router)
 
 from app.modules.chat.api import router as chat_router
