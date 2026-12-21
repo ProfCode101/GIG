@@ -326,3 +326,49 @@ def test_lifecycle_with_textual_sql_autoflush(funded, monkeypatch, cancel_before
         assert job.status == 'payment_released'
         assert escrow.payout(db, w.id, job.id).status == 'succeeded'
     assert_balanced(db, job.id)
+
+
+def test_websocket_chat_tickets_membership_and_completion_lock(pg_client, funded, monkeypatch):
+    from app.core.config import settings
+    from app.core.security import create_access_token
+    from app.modules.chat import service as chat
+    from app.modules.chat.models import Message
+    from starlette.websockets import WebSocketDisconnect
+    from uuid import uuid4
+    monkeypatch.setattr(settings, 'JWT_SECRET_KEY', 'chat-api-test-secret')
+    monkeypatch.setattr(settings, 'CHAT_ALLOWED_ORIGINS', 'http://localhost:5173')
+    db, c, w, outsider, job, pr = funded
+    def headers(user):
+        return {'Authorization': f'Bearer {create_access_token(user.id)}'}
+    path = f'/chat/jobs/{job.id}'
+    assert pg_client.get(path, headers=headers(c)).status_code == 404
+    escrow.hire(db, c.id, job.id, pr.id)
+    assert pg_client.get(path, headers=headers(outsider)).status_code == 404
+    assert pg_client.post(path+'/ticket', headers=headers(outsider)).status_code == 404
+    assert pg_client.get(path).status_code == 401
+    raw = pg_client.post(path+'/ticket', headers=headers(c)).json()['ticket']
+    message_id = str(uuid4())
+    with pg_client.websocket_connect(path+'/ws', subprotocols=['chat', 'ticket.'+raw], headers={'origin': 'http://localhost:5173'}) as socket:
+        assert socket.receive_json()['writable'] is True
+        socket.send_json({'id': message_id, 'body': 'Hello hired worker', 'sender_id': str(outsider.id)})
+        assert socket.receive_json() == {'type': 'ack', 'id': message_id}
+        packet = socket.receive_json()
+        assert packet['messages'][0]['sender_id'] == str(c.id)
+        socket.send_json({'id': message_id, 'body': 'Hello hired worker'})
+        assert socket.receive_json()['type'] == 'ack'
+    assert db.scalar(select(func.count()).select_from(Message).where(Message.id == UUID(message_id))) == 1
+    with pytest.raises(WebSocketDisconnect):
+        with pg_client.websocket_connect(path+'/ws', subprotocols=['chat', 'ticket.'+raw], headers={'origin': 'http://localhost:5173'}):
+            pass
+    escrow.start(db, w.id, job.id)
+    escrow.complete(db, w.id, job.id, 'Work finished')
+    history = pg_client.get(path, headers=headers(w))
+    assert history.status_code == 200 and history.json()['writable'] is False
+    assert history.json()['messages'][0]['body'] == 'Hello hired worker'
+    with pytest.raises(HTTPException) as exc:
+        chat.send(db, job.id, w.id, uuid4(), 'Too late')
+    assert exc.value.status_code == 409
+    new_ticket = pg_client.post(path+'/ticket', headers=headers(w)).json()['ticket']
+    with pytest.raises(WebSocketDisconnect):
+        with pg_client.websocket_connect(path+'/ws', subprotocols=['chat', 'ticket.'+new_ticket], headers={'origin': 'https://untrusted.example'}):
+            pass

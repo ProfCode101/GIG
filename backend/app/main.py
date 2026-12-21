@@ -72,3 +72,6 @@ app.include_router(locations_router)
 
 from app.modules.payments.api import router as payments_router
 app.include_router(payments_router)
+
+from app.modules.chat.api import router as chat_router
+app.include_router(chat_router)

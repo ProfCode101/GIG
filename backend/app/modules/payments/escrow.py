@@ -10,6 +10,7 @@ from app.modules.proposals.models import Proposal
 from app.modules.users.models import User
 from app.modules.profiles.models import ClientProfile, GigWorkerProfile
 from app.modules.deliveries.models import JobDelivery
+from app.modules.chat.models import Conversation
 from app.modules.verification.access import is_identity_verified
 from .models import Escrow, Payment, Refund, Receipt, Payout, PayoutAccount
 from .service import account, transfer, now
@@ -109,6 +110,9 @@ def hire(db, user_id, job_id, proposal_id):
     job.hired_at = now()
     job.start_by_at = job.hired_at + timedelta(days=2)
     change_status(db, job, 'assigned', 'client', user_id)
+    db.flush()
+    if db.scalar(select(Conversation).where(Conversation.job_id == job.id)) is None:
+        db.add(Conversation(job_id=job.id, client_user_id=user_id, worker_user_id=proposal.worker_user_id))
     db.commit()
     return job
 
@@ -244,7 +248,7 @@ def workspace(db, user_id, job_id):
     delivery = db.scalar(select(JobDelivery).where(JobDelivery.job_id == job.id).order_by(JobDelivery.version_no.desc()))
     refunds = db.scalars(select(Refund).where(Refund.job_id == job.id).order_by(Refund.created_at))
     withdrawal = db.scalar(select(Payout).where(Payout.idempotency_key == f'sim-payout:{e.id}')) if e else None
-    return {'simulation': True, 'job_id': job.id, 'title': job.title, 'job_status': job.status,
+    return {'chat_available': db.scalar(select(Conversation.id).where(Conversation.job_id == job.id)) is not None, 'simulation': True, 'job_id': job.id, 'title': job.title, 'job_status': job.status,
             'role': 'client' if is_client else 'worker', 'proposals': proposals,
             'escrow_status': e.status if e else None, 'held_poisha': e.held_poisha if e else 0,
             'agreed_price_poisha': e.agreed_price_poisha if e else None,
