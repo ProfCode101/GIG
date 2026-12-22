@@ -84,8 +84,9 @@ docker compose up --build        # add -d to run in the background
 docker compose logs -f backend   # follow API logs
 docker compose down              # stop (add -v to also delete the database volume)
 ```
-Code changes in `backend/app/` reload automatically. After adding a migration, run `docker compose up migrate`.
-Changing `requirements.txt` needs `docker compose up --build`.
+Code changes in `backend/app/` reload automatically. Only `backend/app/` is mounted into the containers: migrations and `requirements.txt` are copied into the image when it is built.
+So after adding a migration, pulling `main`, or changing `requirements.txt`, rebuild with `docker compose up -d --build`. This reruns `alembic upgrade head`; `docker compose up migrate` on its own reuses the old image and misses new migrations.
+To check which migration your database is on: `docker compose run --rm migrate alembic current`.
 
 ### Project Structure
 ```txt
