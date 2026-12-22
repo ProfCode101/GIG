@@ -10,7 +10,9 @@ from fastapi import HTTPException, status
 from sqlalchemy import text
 from sqlalchemy.orm import Session
 
-DONE = "('completed', 'payment_released')"  # a task counts as completed in these job statuses
+# A task counts as completed once the client approved it and escrow released the money. In the payments
+# module, job status 'completed' only means "delivered, waiting for approval", so it is not counted yet.
+DONE = "('payment_released')"
 
 
 def _short_name(full_name: str) -> str:

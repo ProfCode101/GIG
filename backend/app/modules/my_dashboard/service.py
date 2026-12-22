@@ -27,7 +27,7 @@ ACCOUNT_SQL = """
 
 # what each finished job paid: the money released from escrow, or the agreed price when it was settled elsewhere
 EARNED_SQL = f"""
-    select coalesce(j.completed_at, j.status_changed_at) as at,
+    select coalesce(e.settled_at, j.completed_at, j.status_changed_at) as at,  -- the month the money was released
            coalesce(nullif(e.released_to_worker_poisha, 0), hp.bid_poisha, 0) as amount
     from gig.jobs j
     left join gig.escrows e on e.job_id = j.id

@@ -8,9 +8,10 @@ from uuid import UUID
 from sqlalchemy import text
 from sqlalchemy.orm import Session
 
-ACTIVE = ("funded", "assigned", "in_progress", "disputed")
-WORKING = ("assigned", "in_progress", "disputed")
-DONE = ("completed", "payment_released")
+# 'completed' is the payments module's "delivered, waiting for your approval": the money is still in escrow
+ACTIVE = ("funded", "assigned", "in_progress", "completed", "disputed")
+WORKING = ("assigned", "in_progress", "completed", "disputed")
+DONE = ("payment_released",)  # approved, and escrow released the money
 
 NUMBERS_SQL = """
     select
@@ -83,7 +84,7 @@ def _activity_text(row) -> str:
         "proposal": f"{name} sent a proposal for {title}",
         "hired": f"You hired {name} for {title}",
         "funded": f"{title}: escrow funded",
-        "completed": f"{title} was completed",
+        "completed": f"Work delivered for {title}",  # job.completed_at is when the worker delivered
         "review": f"{name} left you a review for {title}",
     }[row["kind"]]
 
