@@ -28,7 +28,7 @@ export function JobCard({ job }: { job: MyJob }) {
             <Link to={publicProfilePath(job.hired_worker.user_id, 'worker')} className="font-semibold hover:underline">
               {job.hired_worker.full_name}
             </Link>{' '}
-            <span className="text-[#526d65]">is working on this</span>
+            <span className="text-[#526d65]">{['completed', 'payment_released'].includes(job.status) ? 'did this job' : 'is working on this'}</span>
           </p>
         </div>
       )}

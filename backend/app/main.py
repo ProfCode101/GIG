@@ -93,3 +93,5 @@ from app.modules.public_profiles.api import router as public_profiles_router  # 
 app.include_router(public_profiles_router)
 from app.modules.applicants.api import router as applicants_router  # [rabeya] view applicants and hire
 app.include_router(applicants_router)
+from app.modules.my_dashboard.api import router as my_dashboard_router  # [rabeya] worker dashboard
+app.include_router(my_dashboard_router)
