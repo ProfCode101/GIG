@@ -34,6 +34,7 @@ import { OffersPage } from '../features/offers'
 import { AdminRegisterPage, AdminRoute, AdminVerificationQueuePage, AdminVerificationReviewPage } from '../features/admin'
 import { ApprovalStatusPage } from '../features/verification/pages/ApprovalStatusPage'
 import { PublicProfilePage } from '../features/public-profile' // [rabeya] public profiles
+import { JobApplicantsPage, MyJobsPage } from '../features/applicants' // [rabeya] view applicants and hire
 
 export function AppRoutes() {
   return (
@@ -69,6 +70,8 @@ export function AppRoutes() {
         <Route path="dashboard" element={<DashboardPage />} />
         <Route path="profile" element={<ProfilePage />} />
         <Route path="profiles/:userId" element={<PublicProfilePage />} />
+        <Route path="client/jobs" element={<MyJobsPage />} />
+        <Route path="client/jobs/:jobId/applicants" element={<JobApplicantsPage />} />
         <Route path="admin" element={<AdminRoute />}>
           <Route index element={<Navigate to="/admin/verifications" replace />} />
           <Route path="verifications" element={<AdminVerificationQueuePage />} />

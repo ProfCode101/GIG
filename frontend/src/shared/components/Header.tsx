@@ -8,6 +8,7 @@ const navigation = [
   { to: '/tasks', label: 'Find work', role: 'worker' },
   { to: '/offers', label: 'My applications', role: 'worker' },
   { to: '/tasks/new', label: 'Post a gig', role: 'client' },
+  { to: '/client/jobs', label: 'My jobs', role: 'client' }, // [rabeya] view applicants and hire
   // { to: '/verification', label: 'Verification' },
 ] as const
 
