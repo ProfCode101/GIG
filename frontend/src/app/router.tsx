@@ -34,6 +34,7 @@ import { OffersPage } from '../features/offers'
 // [rabeya] admin verification review
 import { AdminRegisterPage, AdminRoute, AdminVerificationQueuePage, AdminVerificationReviewPage } from '../features/admin'
 import { ApprovalStatusPage } from '../features/verification/pages/ApprovalStatusPage'
+import { PublicProfilePage } from '../features/public-profile' // [rabeya] public profiles
 
 export function AppRoutes() {
   return (
@@ -71,6 +72,7 @@ export function AppRoutes() {
         <Route path="payments/jobs/:jobId" element={<FundingPage />} />
         <Route path="dashboard" element={<DashboardPage />} />
         <Route path="profile" element={<ProfilePage />} />
+        <Route path="profiles/:userId" element={<PublicProfilePage />} />
         <Route path="admin" element={<AdminRoute />}>
           <Route index element={<Navigate to="/admin/verifications" replace />} />
           <Route path="verifications" element={<AdminVerificationQueuePage />} />
