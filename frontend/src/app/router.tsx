@@ -17,6 +17,7 @@ import {
 import { CreateTaskPage } from '../features/client'
 import { DashboardPage } from '../features/my-dashboard' // [rabeya] worker dashboard; Nahian's payment list is shown inside it
 import { HomePage } from '../features/home'
+import { EscrowGuidePage, HelpCenterPage, TrustSafetyPage } from '../features/support'
 import { ProfilePage } from '../features/profile'
 
 import {
@@ -41,6 +42,9 @@ export function AppRoutes() {
     <Routes>
       <Route element={<MainLayout fullWidth />}>
         <Route index element={<HomePage />} />
+        <Route path="how-escrow-works" element={<EscrowGuidePage />} />
+        <Route path="trust-and-safety" element={<TrustSafetyPage />} />
+        <Route path="help" element={<HelpCenterPage />} />
       </Route>
       <Route element={<MainLayout />}>
         <Route path="auth">

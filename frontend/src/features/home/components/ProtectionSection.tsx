@@ -1,7 +1,7 @@
 import { Link } from 'react-router'
 import { protectionPoints } from '../content'
-import { LandingIcon } from './LandingIcon'
-import { LandingSection, SectionHeading } from './LandingSection'
+import { LandingIcon } from '../../../shared/components/LandingIcon'
+import { LandingSection, SectionHeading } from '../../../shared/components/LandingSection'
 
 export function ProtectionSection() {
   return (
@@ -15,10 +15,10 @@ export function ProtectionSection() {
             description="Verification, escrow and fair dispute resolution are built into every job, so you can focus on getting it done."
           />
           <Link
-            to="/verification"
+            to="/trust-and-safety"
             className="mt-6 inline-flex items-center gap-2 text-sm font-semibold text-[#12684f] underline decoration-2 underline-offset-4"
           >
-            See how verification works
+            See how we keep you safe
             <LandingIcon name="arrow" className="size-4" />
           </Link>
         </div>

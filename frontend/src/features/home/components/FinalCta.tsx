@@ -1,5 +1,5 @@
 import { Link } from 'react-router'
-import { LandingSection, primaryLink, secondaryLink } from './LandingSection'
+import { LandingSection, primaryLink, secondaryLink } from '../../../shared/components/LandingSection'
 
 export function FinalCta() {
   return (
