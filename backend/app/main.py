@@ -4,11 +4,13 @@ from collections.abc import Iterator
 from typing import Annotated
 
 from fastapi import APIRouter, Depends, FastAPI, HTTPException, status
+from fastapi.middleware.cors import CORSMiddleware
 from sqlalchemy import text
 from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import Session
 
 from app import models as _models  # noqa: F401  (register every model before relationships are resolved)
+from app.core.config import settings
 from app.core.database import SessionLocal, get_db
 from app.modules.users.api import handle_user_error, router as users_router
 from app.modules.users.service import UserError
@@ -62,6 +64,13 @@ async def lifespan(app):
 
 
 app = FastAPI(lifespan=lifespan)
+if settings.CORS_ORIGINS:
+    app.add_middleware(
+        CORSMiddleware,
+        allow_origins=settings.CORS_ORIGINS,
+        allow_methods=["*"],
+        allow_headers=["*"],
+    )
 app.add_exception_handler(UserError, handle_user_error)
 app.include_router(router)
 app.include_router(users_router)

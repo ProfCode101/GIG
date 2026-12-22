@@ -1,23 +1,4 @@
-export type IconName =
-  | 'post'
-  | 'shield'
-  | 'match'
-  | 'release'
-  | 'book'
-  | 'truck'
-  | 'wrench'
-  | 'sparkle'
-  | 'palette'
-  | 'code'
-  | 'camera'
-  | 'party'
-  | 'music'
-  | 'pen'
-  | 'check'
-  | 'id'
-  | 'chat'
-  | 'arrow'
-  | 'star'
+import type { IconName } from '../../shared/components/LandingIcon'
 
 export type Stat = {
   value: string

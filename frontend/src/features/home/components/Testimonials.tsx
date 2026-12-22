@@ -1,6 +1,6 @@
 import { testimonials } from '../content'
-import { LandingIcon } from './LandingIcon'
-import { LandingSection, SectionHeading } from './LandingSection'
+import { LandingIcon } from '../../../shared/components/LandingIcon'
+import { LandingSection, SectionHeading } from '../../../shared/components/LandingSection'
 
 export function Testimonials() {
   return (

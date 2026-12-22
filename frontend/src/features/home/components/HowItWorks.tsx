@@ -1,6 +1,7 @@
+import { Link } from 'react-router'
 import { steps } from '../content'
-import { LandingIcon } from './LandingIcon'
-import { LandingSection, SectionHeading } from './LandingSection'
+import { LandingIcon } from '../../../shared/components/LandingIcon'
+import { LandingSection, SectionHeading } from '../../../shared/components/LandingSection'
 
 export function HowItWorks() {
   return (
@@ -26,6 +27,15 @@ export function HowItWorks() {
           </li>
         ))}
       </ol>
+      <p className="mt-8 text-center">
+        <Link
+          to="/how-escrow-works"
+          className="inline-flex items-center gap-2 text-sm font-semibold text-[#12684f] underline decoration-2 underline-offset-4"
+        >
+          Learn how escrow works
+          <LandingIcon name="arrow" className="size-4" />
+        </Link>
+      </p>
     </LandingSection>
   )
 }
