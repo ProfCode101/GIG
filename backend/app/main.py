@@ -91,3 +91,5 @@ from app.modules.admin.api import router as admin_router  # [rabeya] admin verif
 app.include_router(admin_router)
 from app.modules.public_profiles.api import router as public_profiles_router  # [rabeya] public profiles
 app.include_router(public_profiles_router)
+from app.modules.applicants.api import router as applicants_router  # [rabeya] view applicants and hire
+app.include_router(applicants_router)
