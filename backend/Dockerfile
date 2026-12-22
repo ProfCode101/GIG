@@ -24,4 +24,6 @@ COPY app ./app
 EXPOSE 8000
 
 # Hosts like Render/Railway inject $PORT; fall back to 8000 locally.
-CMD ["sh", "-c", "exec uvicorn app.main:app --host 0.0.0.0 --port ${PORT:-8000}"]
+# Apply pending migrations first, so a deploy never runs new code against an old schema.
+# (docker-compose.yml overrides this command and runs migrations in its own "migrate" service.)
+CMD ["sh", "-c", "alembic upgrade head && exec uvicorn app.main:app --host 0.0.0.0 --port ${PORT:-8000}"]
