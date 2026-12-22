@@ -62,3 +62,36 @@ class JobApplicants(BaseModel):
 
 class HireResult(JobApplicants):
     notified: int  # how many applicants were told the outcome
+
+
+class BusiestJob(BaseModel):
+    job_id: UUID
+    title: str
+    pending: int
+
+
+class EscrowJob(BaseModel):
+    job_id: UUID
+    title: str
+    amount_taka: int
+
+
+class Activity(BaseModel):
+    at: datetime
+    kind: str
+    text: str
+    job_id: UUID | None
+
+
+class ClientSummary(BaseModel):
+    active_projects: int
+    funded_projects: int
+    in_progress_projects: int
+    tasks_posted: int
+    tasks_completed: int
+    spent_taka: int
+    new_proposals: int
+    busiest_job: BusiestJob | None
+    in_escrow_taka: int
+    escrow_jobs: list[EscrowJob]
+    activity: list[Activity]

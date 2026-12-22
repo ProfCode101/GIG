@@ -188,3 +188,38 @@ def test_unfunded_job_explains_what_to_do(pg_client, pg_db):
     body = pg_client.get(f"/client/jobs/{job.id}/applicants", headers=_auth(client)).json()
     assert body["can_hire"] is False
     assert "Fund this job" in body["hiring_closed_reason"]
+
+
+def test_summary_needs_a_verified_login(pg_client, pg_db):
+    assert pg_client.get("/client/summary").status_code == 401
+    unverified = _user(pg_db, client=True, verified=False)
+    assert pg_client.get("/client/summary", headers=_auth(unverified)).status_code == 403
+
+
+def test_summary_counts_proposals_escrow_spending_and_activity(pg_client, pg_db):
+    client = _user(pg_db, client=True)
+    open_job = _job(pg_db, client)
+    hired_job = _job(pg_db, client)
+    _job(pg_db, client, funded=False)  # posted, not paid yet: not active, nothing in escrow
+    _job(pg_db, _user(pg_db, client=True))  # someone else's job is never counted
+    for _ in range(2):
+        _apply(pg_db, open_job, _user(pg_db, worker=True))
+    nusrat = _user(pg_db, "Nusrat Jahan", worker=True)
+    proposal = _apply(pg_db, hired_job, nusrat, price_taka=2800)
+    assert pg_client.post(f"/client/jobs/{hired_job.id}/applicants/{proposal}/hire",
+                          headers=_auth(client)).status_code == 200
+    finished = (None, None, "Old poster", "Design", 1000, 20, True, (5, "Great", []), (5, "Nice", []))
+    assert _finished_task(pg_db, client.id, _user(pg_db, worker=True).id, finished, NOW)
+
+    body = pg_client.get("/client/summary", headers=_auth(client)).json()
+    assert body["active_projects"] == 2
+    assert body["funded_projects"] == 1 and body["in_progress_projects"] == 1
+    assert body["tasks_posted"] == 4 and body["tasks_completed"] == 1
+    assert body["new_proposals"] == 2
+    assert body["busiest_job"]["job_id"] == str(open_job.id)
+    assert body["in_escrow_taka"] == 3000 + 2800  # the cheaper bid's difference went back to the client
+    assert {j["job_id"] for j in body["escrow_jobs"]} == {str(open_job.id), str(hired_job.id)}
+    assert body["spent_taka"] == 1000
+    texts = [a["text"] for a in body["activity"]]
+    assert f"You hired Nusrat for {hired_job.title}" in texts
+    assert any(t.endswith("escrow funded") for t in texts)

@@ -37,3 +37,22 @@ export function duration(value: number, unit: string) {
 export function shortDate(value: string) {
   return new Date(value).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' })
 }
+
+/** "Good morning" / "Good afternoon" / "Good evening" for the hour of the day. */
+export function greeting(now = new Date()) {
+  const hour = now.getHours()
+  return hour < 12 ? 'Good morning' : hour < 17 ? 'Good afternoon' : 'Good evening'
+}
+
+/** "TUESDAY, DEC 22" */
+export const longDay = (now = new Date()) =>
+  now.toLocaleDateString('en-US', { weekday: 'long', month: 'short', day: 'numeric' }).toUpperCase()
+
+/** "10:24 AM" today, "Yesterday", otherwise "Dec 20". */
+export function whenShort(iso: string, now = new Date()) {
+  const at = new Date(iso)
+  const days = Math.floor((new Date(now.toDateString()).getTime() - new Date(at.toDateString()).getTime()) / 86_400_000)
+  if (days <= 0) return at.toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' })
+  if (days === 1) return 'Yesterday'
+  return at.toLocaleDateString('en-US', { month: 'short', day: 'numeric' })
+}

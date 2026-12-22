@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from 'react'
 import { errorMessage } from '../../shared/api/apiClient'
-import { getJobApplicants, listMyJobs } from './api'
-import type { JobApplicants, MyJobList } from './types'
+import { getClientSummary, getJobApplicants, listMyJobs } from './api'
+import type { ClientSummary, JobApplicants, MyJobList } from './types'
 
 type Result<T> = { key: string; data: T | null; error: string }
 
@@ -49,4 +49,23 @@ export function useJobApplicants(jobId: string) {
   /** After hiring, show the answer from the server straight away. */
   const replace = useCallback((data: JobApplicants) => setResult({ key: `${jobId}|${reloadKey}`, data, error: '' }), [jobId, reloadKey])
   return { ...view(result, key), reload, replace }
+}
+
+export function useClientSummary() {
+  const [reloadKey, setReloadKey] = useState(0)
+  const [result, setResult] = useState<Result<ClientSummary> | null>(null)
+  const key = String(reloadKey)
+
+  useEffect(() => {
+    const request = new AbortController()
+    getClientSummary(request.signal)
+      .then((data) => setResult({ key, data, error: '' }))
+      .catch((cause: unknown) => {
+        if (!request.signal.aborted) setResult({ key, data: null, error: errorMessage(cause) })
+      })
+    return () => request.abort()
+  }, [key])
+
+  const reload = useCallback(() => setReloadKey((value) => value + 1), [])
+  return { ...view(result, key), reload }
 }

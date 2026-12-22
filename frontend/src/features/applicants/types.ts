@@ -45,3 +45,17 @@ export type JobApplicants = {
 }
 
 export type HireResult = JobApplicants & { notified: number }
+
+export type ClientSummary = {
+  active_projects: number
+  funded_projects: number
+  in_progress_projects: number
+  tasks_posted: number
+  tasks_completed: number
+  spent_taka: number
+  new_proposals: number
+  busiest_job: { job_id: string; title: string; pending: number } | null
+  in_escrow_taka: number
+  escrow_jobs: { job_id: string; title: string; amount_taka: number }[]
+  activity: { at: string; kind: 'proposal' | 'hired' | 'funded' | 'completed' | 'review'; text: string; job_id: string | null }[]
+}

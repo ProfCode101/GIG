@@ -5,8 +5,8 @@ from fastapi import APIRouter, Depends, Query
 from sqlalchemy.orm import Session
 
 from app.core.database import get_db
-from app.modules.applicants import service
-from app.modules.applicants.schemas import HireResult, JobApplicants, MyJobList
+from app.modules.applicants import service, summary
+from app.modules.applicants.schemas import ClientSummary, HireResult, JobApplicants, MyJobList
 from app.modules.verification.dependencies import VerifiedUser
 
 router = APIRouter(prefix="/client", tags=["Applicants"])
@@ -22,6 +22,12 @@ def my_jobs(
 ):
     """The jobs I posted, newest first, with how many people applied."""
     return service.list_my_jobs(db, user.id, limit=limit, offset=offset)
+
+
+@router.get("/summary", response_model=ClientSummary)
+def client_summary(user: VerifiedUser, db: Database):
+    """The numbers, escrow overview and recent activity at the top of the My jobs page."""
+    return summary.client_summary(db, user.id)
 
 
 @router.get("/jobs/{job_id}/applicants", response_model=JobApplicants)

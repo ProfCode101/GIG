@@ -170,7 +170,7 @@ def _new_job(db, demo: User, people: dict[str, User], now: datetime) -> None:
               moderation_status="good", moderation_state="completed", moderation_checked_at=now)
     db.add(job)
     db.flush()
-    _fund(db, job, demo, now)
+    _fund(db, job, demo, now - timedelta(hours=12))  # funded before the applications below arrived
 
     for order, (email, price, days, message) in enumerate(APPLICATIONS):
         worker = people.get(email)
