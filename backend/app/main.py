@@ -52,6 +52,8 @@ def health_check(db: Annotated[Session, Depends(get_db)]) -> dict[str, str]:
 @asynccontextmanager
 async def lifespan(app):
     from app.modules.moderation.service import worker_loop
+    from app.modules.admin.demo_seed import ensure_demo_accounts  # [rabeya] demo accounts from .env
+    await asyncio.to_thread(ensure_demo_accounts)
     task = asyncio.create_task(worker_loop())
     try:
         yield
@@ -84,3 +86,6 @@ app.include_router(locations_router)
 app.include_router(reviews_router)
 app.include_router(notifications_router)
 app.include_router(payments_router)
+
+from app.modules.admin.api import router as admin_router  # [rabeya] admin verification review
+app.include_router(admin_router)

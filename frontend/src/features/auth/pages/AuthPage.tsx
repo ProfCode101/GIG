@@ -115,6 +115,13 @@ export function AuthPage() {
           Verify it here
         </Link>
       </p>
+      {/* [rabeya] admins sign in with the form above; new admins create their account here */}
+      <p className="mt-3 text-sm text-[#526d65]">
+        Part of the GIG team?{' '}
+        <Link to="/auth/admin-register" className={authTextLink}>
+          Create an admin account
+        </Link>
+      </p>
     </AuthFrame>
   )
 }

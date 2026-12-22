@@ -31,6 +31,9 @@ import {
 import { MainLayout } from '../shared/components/MainLayout'
 import { BrowseJobsPage, JobDetailPage } from '../features/tasks'
 import { OffersPage } from '../features/offers'
+// [rabeya] admin verification review
+import { AdminRegisterPage, AdminRoute, AdminVerificationQueuePage, AdminVerificationReviewPage } from '../features/admin'
+import { ApprovalStatusPage } from '../features/verification/pages/ApprovalStatusPage'
 
 export function AppRoutes() {
   return (
@@ -45,6 +48,7 @@ export function AppRoutes() {
         <Route path="auth">
           <Route index element={<AuthPage />} />
           <Route path="register" element={<RegisterPage />} />
+          <Route path="admin-register" element={<AdminRegisterPage />} />
           <Route path="verify-email" element={<VerifyEmailPage />} />
           <Route path="forgot-password" element={<PasswordResetRoutes />}>
             <Route index element={<ForgotPasswordPage />} />
@@ -67,7 +71,13 @@ export function AppRoutes() {
         <Route path="payments/jobs/:jobId" element={<FundingPage />} />
         <Route path="dashboard" element={<DashboardPage />} />
         <Route path="profile" element={<ProfilePage />} />
+        <Route path="admin" element={<AdminRoute />}>
+          <Route index element={<Navigate to="/admin/verifications" replace />} />
+          <Route path="verifications" element={<AdminVerificationQueuePage />} />
+          <Route path="verifications/:userId" element={<AdminVerificationReviewPage />} />
+        </Route>
         <Route path="verification">
+          <Route path="approval" element={<ApprovalStatusPage />} />
           <Route element={<NationalIdRoutes />}>
             <Route index element={<EmailVerificationPage />} />
             <Route path="national-id" element={<NationalIdUploadPage />} />

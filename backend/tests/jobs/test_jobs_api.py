@@ -25,6 +25,9 @@ def account_headers(pg_db, monkeypatch):
             mobile_e164=f"+88017{secrets.randbelow(10**8):08d}",
             email_verified_at=datetime.now(timezone.utc),
             status="active",
+            # [rabeya] posting needs an admin-verified account now
+            verification_status="verified",
+            verified_at=datetime.now(timezone.utc),
         )
         pg_db.add(user)
         pg_db.flush()

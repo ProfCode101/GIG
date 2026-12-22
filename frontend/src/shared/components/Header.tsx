@@ -1,5 +1,6 @@
 import { Link, NavLink } from 'react-router'
 import { useAccountSession } from '../../features/auth'
+import { useMyAccess } from '../../features/admin' // [rabeya] admin link
 import { Avatar } from './Avatar'
 
 const navigation = [
@@ -16,9 +17,12 @@ const actionClass = 'inline-flex min-h-11 items-center rounded-xl bg-[#2bad80] p
 
 export function Header() {
   const { session, refreshAccount } = useAccountSession()
+  const access = useMyAccess()
+  // [rabeya] members see the work links only once an admin has verified them
+  const memberLinks = access.status === 'ready' && (access.access.is_admin || access.access.verification_status === 'verified')
   const visibleNavigation = navigation.filter((item) => {
 
-    return !('role' in item) || (session.status === 'authenticated' && session.account.roles.includes(item.role))
+    return !('role' in item) || (memberLinks && session.status === 'authenticated' && session.account.roles.includes(item.role))
   },
   )
 
@@ -39,8 +43,14 @@ export function Header() {
               {label}
             </NavLink>
           ))}
-          {session.status === 'authenticated' && (
+          {session.status === 'authenticated' && memberLinks && (
             <NavLink to="/dashboard" className={navLinkClass}>Dashboard</NavLink>
+          )}
+          {access.status === 'ready' && access.access.is_admin && (
+            <NavLink to="/admin/verifications" className={navLinkClass}>Admin</NavLink>
+          )}
+          {access.status === 'ready' && !memberLinks && (
+            <NavLink to={access.access.verification_status === 'not_submitted' ? '/verification' : '/verification/approval'} className={navLinkClass}>Get verified</NavLink>
           )}
         </nav>
         <nav aria-label="Account navigation" className="ml-auto flex items-center gap-3 sm:gap-5">
