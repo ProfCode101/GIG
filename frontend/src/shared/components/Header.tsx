@@ -46,6 +46,9 @@ export function Header() {
           {session.status === 'authenticated' && memberLinks && (
             <NavLink to="/dashboard" className={navLinkClass}>Dashboard</NavLink>
           )}
+          {session.status === 'authenticated' && memberLinks && access.status === 'ready' && !access.access.is_admin && (
+            <NavLink to={`/profiles/${session.account.id}`} className={navLinkClass}>My public profile</NavLink>
+          )}
           {access.status === 'ready' && access.access.is_admin && (
             <NavLink to="/admin/verifications" className={navLinkClass}>Admin</NavLink>
           )}
