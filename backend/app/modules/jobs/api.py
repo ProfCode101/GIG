@@ -8,14 +8,14 @@ from app.core.database import get_db
 from app.modules.auth.dependencies import CurrentUser
 from app.modules.jobs import service
 from app.modules.jobs.schemas import JobCreate, JobRead, JobUpdate
+from app.modules.verification.dependencies import VerifiedUser  # [rabeya] only admin-verified users post
 
 router = APIRouter(prefix="/jobs", tags=["Jobs"])
 Database = Annotated[Session, Depends(get_db)]
 
 
 @router.post("", status_code=status.HTTP_201_CREATED)
-def create_job(data: JobCreate, user: CurrentUser, db: Database) -> JobRead:
-    # TODO: Require full identity verification for posting once the demo flow is retired.
+def create_job(data: JobCreate, user: VerifiedUser, db: Database) -> JobRead:
     return service.create_job(db, user.id, data)
 
 

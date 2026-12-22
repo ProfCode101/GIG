@@ -192,6 +192,9 @@ def get_account(db: Session, user: User) -> AccountOut:
 
 
 def register_user(db: Session, data: RegisterRequest) -> AccountOut:
+    from app.modules.admin.dependencies import is_admin_email  # [rabeya] admin emails can't sign up
+    if is_admin_email(data.email):
+        raise EmailAlreadyUsed("Admin accounts sign up at /auth/admin-register")
     if db.scalar(select(User.id).where(User.email == data.email)):
         raise EmailAlreadyUsed("This email is already registered")
     if db.scalar(select(User.id).where(User.mobile_e164 == data.phone)):

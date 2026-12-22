@@ -2,6 +2,7 @@ import { useState } from 'react'
 import type { FormEvent } from 'react'
 import { Link, useNavigate } from 'react-router'
 import { registerAccount, sendEmailVerificationCode } from '../api'
+import { rememberNewAccount } from '../newAccountHandoff' // [rabeya] continue to the ID check
 import { AuthFrame, authButton, authTextLink } from '../components/AuthFrame'
 import { AuthIcon } from '../components/AuthIcon'
 import { TextField } from '../../../shared/components/TextField'
@@ -31,6 +32,7 @@ export function RegisterPage() {
         role,
       })
       const accountEmail = account.email ?? email.trim()
+      rememberNewAccount(accountEmail, password)
       const result = await sendEmailVerificationCode(accountEmail)
       const wait = result.status === 'sent'
         ? result.resendAfterSeconds

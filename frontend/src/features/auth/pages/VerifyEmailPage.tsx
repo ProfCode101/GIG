@@ -1,7 +1,8 @@
 import { useState } from 'react'
 import type { FormEvent } from 'react'
-import { Link, useLocation } from 'react-router'
+import { Link, useLocation, useNavigate } from 'react-router'
 import { sendEmailVerificationCode, verifyEmailCode } from '../api'
+import { signInNewAccount } from '../newAccountHandoff' // [rabeya] continue to the ID check
 import { AuthFrame, authButton, authTextLink } from '../components/AuthFrame'
 import { AuthIcon } from '../components/AuthIcon'
 import { TextField } from '../../../shared/components/TextField'
@@ -10,6 +11,7 @@ import type { EmailVerificationRouteState } from '../types'
 
 export function VerifyEmailPage() {
   const location = useLocation()
+  const navigate = useNavigate()
   const state = location.state as EmailVerificationRouteState | null
   const [email, setEmail] = useState(state?.email ?? '')
   const [code, setCode] = useState('')
@@ -58,6 +60,11 @@ export function VerifyEmailPage() {
 
     switch (result.status) {
       case 'verified':
+        // [rabeya] registration goes on to the ID upload and face check, then to the admin
+        if (await signInNewAccount(email.trim())) {
+          navigate('/verification', { replace: true })
+          return
+        }
         setVerified(true)
         break
       case 'expired':

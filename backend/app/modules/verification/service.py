@@ -165,6 +165,8 @@ class VerificationStore:
 
     @staticmethod
     def _demo_verified(attempt: Submission | None, email_verified: bool) -> bool:
+        if getenv("VERIFICATION_DEMO_AUTO_VERIFY") != "1":  # [rabeya] an admin approves verification now
+            return False
         return bool(email_verified and attempt and attempt.face_matched and attempt.liveliness_passed)
 
     def is_demo_verified(self, user_id: UUID, *, email_verified: bool) -> bool:
