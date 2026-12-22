@@ -15,7 +15,7 @@ import {
   VerifyEmailPage,
 } from '../features/auth'
 import { CreateTaskPage } from '../features/client'
-import { DashboardPage } from '../features/dashboard'
+import { DashboardPage } from '../features/my-dashboard' // [rabeya] worker dashboard; Nahian's payment list is shown inside it
 import { HomePage } from '../features/home'
 import { ProfilePage } from '../features/profile'
 

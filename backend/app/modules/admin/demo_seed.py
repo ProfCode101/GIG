@@ -17,6 +17,7 @@ from os import getenv
 
 from app.modules.admin import make_demo_account, seed_demo_members
 from app.modules.applicants import seed_demo_applicants
+from app.modules.my_dashboard import seed_demo_worker
 from app.modules.public_profiles import seed_demo_history
 
 logger = logging.getLogger("uvicorn.error")
@@ -30,6 +31,7 @@ def ensure_demo_accounts() -> None:
         ("DEMO_MEMBERS_PASSWORD", seed_demo_members),
         ("DEMO_MEMBERS_PASSWORD", seed_demo_history),  # needs the demo account, so it runs after it
         ("DEMO_MEMBERS_PASSWORD", seed_demo_applicants),  # a funded job with applicants, for the hiring demo
+        ("DEMO_MEMBERS_PASSWORD", seed_demo_worker),  # applications and active work for the worker dashboard
     ):
         password = getenv(variable) or ""
         if not password:
