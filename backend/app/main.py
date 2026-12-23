@@ -97,3 +97,5 @@ from app.modules.applicants.api import router as applicants_router  # [rabeya] v
 app.include_router(applicants_router)
 from app.modules.my_dashboard.api import router as my_dashboard_router  # [rabeya] worker dashboard
 app.include_router(my_dashboard_router)
+from app.modules.safety.api import router as safety_router  # [rabeya] activity history, report/block, suspend
+app.include_router(safety_router)

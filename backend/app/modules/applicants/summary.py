@@ -31,6 +31,7 @@ NUMBERS_SQL = """
 PROPOSALS_SQL = """
     select j.id, j.title, count(p.id) as pending
     from gig.jobs j join gig.proposals p on p.job_id = j.id and p.status = 'pending'
+        and not gig.users_blocked(p.worker_user_id, p.client_user_id)
     where j.client_user_id = :uid and j.deleted_at is null
     group by j.id, j.title, j.created_at
     order by count(p.id) desc, j.created_at desc
@@ -50,6 +51,7 @@ ACTIVITY_SQL = """
       select p.created_at as at, 'proposal' as kind, w.full_name as person, j.title, j.id as job_id
         from gig.proposals p join gig.jobs j on j.id = p.job_id join gig.users w on w.id = p.worker_user_id
        where j.client_user_id = :uid and j.deleted_at is null
+         and not gig.users_blocked(p.worker_user_id, j.client_user_id)
       union all
       select j.hired_at, 'hired', w.full_name, j.title, j.id
         from gig.jobs j join gig.users w on w.id = j.hired_worker_user_id

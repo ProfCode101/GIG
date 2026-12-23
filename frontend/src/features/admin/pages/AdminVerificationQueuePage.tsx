@@ -2,6 +2,7 @@ import { useState } from 'react'
 import type { FormEvent } from 'react'
 import { Link, useSearchParams } from 'react-router'
 import { Avatar } from '../../../shared/components/Avatar'
+import { AdminTabs } from '../../safety'
 import { StatusBadge } from '../components/StatusBadge'
 import { useVerificationQueue } from '../hooks'
 import { formatDate, formatScore, rejectionLabel, statusTabs } from '../service'
@@ -41,6 +42,7 @@ export function AdminVerificationQueuePage() {
 
   return (
     <section aria-labelledby="admin-title">
+      <AdminTabs />
       <div className="flex flex-col justify-between gap-5 border-b border-[#d7e2de] pb-7 sm:flex-row sm:items-end">
         <div>
           <span className="inline-flex rounded-full bg-[#03332b] px-3 py-1.5 text-xs font-semibold uppercase tracking-wide text-white">Admin panel</span>

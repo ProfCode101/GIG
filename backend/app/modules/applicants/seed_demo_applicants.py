@@ -167,7 +167,8 @@ def _new_job(db, demo: User, people: dict[str, User], now: datetime) -> None:
               category_id=db.execute(text("select id from gig.categories where name_en = 'Design'")).scalar_one(),
               duration_value=1, duration_unit="weeks", deadline_at=now + timedelta(days=5),
               hire_by_at=now + timedelta(days=7), unpaid_expires_at=now + timedelta(days=1), is_remote=True,
-              moderation_status="good", moderation_state="completed", moderation_checked_at=now)
+              moderation_status="good", moderation_state="completed", moderation_checked_at=now,
+              created_at=now - timedelta(hours=13))  # posted, then funded, then the applications arrive
     db.add(job)
     db.flush()
     _fund(db, job, demo, now - timedelta(hours=12))  # funded before the applications below arrived

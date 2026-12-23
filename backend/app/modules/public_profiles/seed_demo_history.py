@@ -78,7 +78,8 @@ def _partner(db, name, email, role, bio, area_id, password, now) -> User:
     user.password_hash = hash_password(password)
     user.password_updated_at = now
     user.email_verified_at = user.email_verified_at or now
-    user.status = "active"
+    if user.status != "suspended":  # an admin's suspension survives a restart (Feature 3)
+        user.status = "active"
     user.verification_status = "verified"
     user.verified_at = user.verified_at or now
     db.flush()

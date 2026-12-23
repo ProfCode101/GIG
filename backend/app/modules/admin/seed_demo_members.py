@@ -90,7 +90,8 @@ def main(argv: list[str]) -> int:
             user.password_hash = hash_password(password)
             user.password_updated_at = now
             user.email_verified_at = user.email_verified_at or now
-            user.status = "active"
+            if user.status != "suspended":  # an admin's suspension survives a restart (Feature 3)
+                user.status = "active"
             user.failed_login_attempts = 0
             user.locked_until = None
             db.flush()
