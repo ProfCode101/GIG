@@ -19,8 +19,10 @@ JOB_SQL = """
     select j.id, j.title, j.status, c.name_en as category, j.budget_poisha, j.duration_value, j.duration_unit,
            j.is_remote, a.name_en as area, j.created_at as posted_at, j.hire_by_at, j.moderation_status,
            j.client_user_id,
-           (select count(*) from gig.proposals p where p.job_id = j.id and p.status = 'pending') as pending,
-           (select count(*) from gig.proposals p where p.job_id = j.id and p.status <> 'withdrawn') as total,
+           (select count(*) from gig.proposals p where p.job_id = j.id and p.status = 'pending'
+              and not gig.users_blocked(p.worker_user_id, p.client_user_id)) as pending,
+           (select count(*) from gig.proposals p where p.job_id = j.id and p.status <> 'withdrawn'
+              and not gig.users_blocked(p.worker_user_id, p.client_user_id)) as total,
            hw.id as hired_id, hw.full_name as hired_name
     from gig.jobs j
     left join gig.categories c on c.id = j.category_id
@@ -94,7 +96,7 @@ def _applicants(db: Session, job_id: UUID, job_open: bool) -> list[dict]:
                       (u.verification_status = 'verified' and u.status = 'active' and u.deleted_at is null) as hireable,
                       r.average, coalesce(r.n, 0) as rating_count,
                       (select count(*) from gig.jobs dj where dj.hired_worker_user_id = u.id
-                         and dj.status in ('completed', 'payment_released') and dj.deleted_at is null) as completed,
+                         and dj.status = 'payment_released' and dj.deleted_at is null) as completed,
                       coalesce((select array_agg(s.name_en order by s.name_en) from gig.worker_skills ws
                                 join gig.skills s on s.id = ws.skill_id where ws.worker_user_id = u.id), '{}') as skills
                from gig.proposals p
@@ -105,6 +107,7 @@ def _applicants(db: Session, job_id: UUID, job_open: bool) -> list[dict]:
                      and rv.visible_at is not null and rv.hidden_at is null
                ) r on true
                where p.job_id = :job and p.status <> 'withdrawn'
+                 and not gig.users_blocked(p.worker_user_id, p.client_user_id)  -- Feature 3: blocked people are hidden
                order by (p.status = 'accepted') desc, (p.status = 'pending') desc, p.created_at"""
         ),
         {"job": job_id},
@@ -151,6 +154,8 @@ def hire(db: Session, user_id: UUID, job_id: UUID, proposal_id: UUID) -> dict:
     ).mappings().first()
     if chosen is None:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Application not found")
+    if db.scalar(text("select gig.users_blocked(:a, :b)"), {"a": chosen["worker_user_id"], "b": user_id}):
+        raise HTTPException(status.HTTP_409_CONFLICT, "You and this worker have blocked each other")
 
     notified = 0
     if chosen["status"] == "accepted":  # pressed twice: already hired, nothing more to do

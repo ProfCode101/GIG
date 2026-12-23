@@ -1,6 +1,8 @@
 import { Link, useParams, useSearchParams } from 'react-router'
 import { Avatar } from '../../../shared/components/Avatar'
 import { Button } from '../../../shared/components/Button'
+import { useAccountSession } from '../../auth'
+import { ProfileMenu } from '../../safety'
 import { RatingCard } from '../components/RatingCard'
 import { ReviewCard } from '../components/ReviewCard'
 import { Stars } from '../components/Stars'
@@ -73,9 +75,16 @@ function Profile({ profile }: { profile: PublicProfile }) {
 
 function ProfileHeader({ profile, otherRole }: { profile: PublicProfile; otherRole: ProfileRole | null }) {
   const worker = profile.role === 'worker'
+  const { session } = useAccountSession()
+  const showMenu = session.status === 'authenticated' && !profile.is_me
   return (
-    <section className="rounded-2xl bg-[#c5f3e7] p-6 sm:p-8">
-      <div className="flex flex-col gap-6 md:flex-row md:items-start">
+    <section className="relative rounded-2xl bg-[#c5f3e7] p-6 sm:p-8">
+      {showMenu && (
+        <div className="absolute top-4 right-4 sm:top-5 sm:right-5">
+          <ProfileMenu userId={profile.user_id} fullName={profile.full_name} />
+        </div>
+      )}
+      <div className={`flex flex-col gap-6 md:flex-row md:items-start ${showMenu ? 'pr-12' : ''}`}>
         <Avatar name={profile.full_name} photoUrl={null} className="size-24 text-2xl text-[#063830]" />
         <div className="min-w-0 flex-1">
           <div className="flex flex-wrap items-center gap-3">

@@ -647,6 +647,9 @@ def login(db: Session, email: str, password: str, client_ip: str | None) -> Logi
         db.commit()
         if user.status == "pending_verification":
             raise AccountNotActive("Please verify your email address first")
+        if user.status == "suspended":  # [rabeya] tell the member why their account was suspended
+            from app.modules.safety.admin import suspension_reason
+            raise AccountNotActive(f"Your account has been suspended by an admin: {suspension_reason(db, user.id) or 'no reason given'}")
         raise AccountNotActive("This account is not available")
 
     # Success

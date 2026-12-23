@@ -50,6 +50,9 @@ export function Header() {
           {session.status === 'authenticated' && memberLinks && access.status === 'ready' && !access.access.is_admin && (
             <NavLink to={`/profiles/${session.account.id}`} className={navLinkClass}>My public profile</NavLink>
           )}
+          {session.status === 'authenticated' && memberLinks && access.status === 'ready' && !access.access.is_admin && (
+            <NavLink to="/activity" className={navLinkClass}>Activity</NavLink> // [rabeya] activity history
+          )}
           {access.status === 'ready' && access.access.is_admin && (
             <NavLink to="/admin/verifications" className={navLinkClass}>Admin</NavLink>
           )}
