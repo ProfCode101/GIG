@@ -303,8 +303,7 @@ def _ocr(card, *, languages: str | None = None) -> str:
             [
                 "tesseract", "stdin", "stdout",
                 "-l", lang,
-                "--psm", "11",
-                "--threads", "1",
+                "--psm", "11"
             ],
             input=image,
             capture_output=True,
