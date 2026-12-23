@@ -2,6 +2,7 @@ import { Link, NavLink } from 'react-router'
 import { useAccountSession } from '../../features/auth'
 import { useMyAccess } from '../../features/admin' // [rabeya] admin link
 import { Avatar } from './Avatar'
+import { NotificationBell } from '../../features/notifications'
 
 const navigation = [
   { to: '/', label: 'Home' },
@@ -68,17 +69,7 @@ export function Header() {
           )}
           {session.status === 'authenticated' && (
             <>
-              <details className="relative">
-                <summary className="grid size-10 cursor-pointer list-none place-items-center rounded-full hover:bg-white/10 [&::-webkit-details-marker]:hidden">
-                  <span className="sr-only">Notifications</span>
-                  <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" className="size-5">
-                    <path d="M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9M10 21h4" />
-                  </svg>
-                </summary>
-                <div className="absolute right-0 z-20 mt-2 w-56 rounded-xl border border-[#d7e2de] bg-white p-4 text-sm text-[#526d65] shadow-md">
-                  Notifications aren’t available yet.
-                </div>
-              </details>
+              <NotificationBell />
               <NavLink
                 to="/profile"
                 aria-label={`Profile for ${session.account.full_name}`}
