@@ -1,7 +1,7 @@
 import { Link } from 'react-router'
 import heroImage from '../../../assets/hero-freelancer.webp'
-import { LandingIcon } from './LandingIcon'
-import { primaryLink, secondaryLink } from './LandingSection'
+import { LandingIcon } from '../../../shared/components/LandingIcon'
+import { primaryLink, secondaryLink } from '../../../shared/components/LandingSection'
 
 export function HeroSection() {
   return (

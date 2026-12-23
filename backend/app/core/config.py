@@ -9,10 +9,16 @@ def _flag(name: str, default: str = "false") -> bool:
     return getenv(name, default).strip().lower() in {"1", "true", "yes", "on"}
 
 
+def _list(name: str) -> list[str]:
+    """Comma-separated env var -> list, e.g. CORS_ORIGINS=https://a.vercel.app,http://localhost:5173"""
+    return [item.strip().rstrip("/") for item in getenv(name, "").split(",") if item.strip()]
+
+
 class Settings:
     DATABASE_URL: str | None = getenv("DATABASE_URL")
 
-    JWT_SECRET_KEY: str | None = getenv("JWT_SECRET_KEY") #login tokens(jwt)
+    # Signs login tokens (JWT). SECRET_KEY is accepted too, because the old deploy-prep branch used that name.
+    JWT_SECRET_KEY: str | None = getenv("JWT_SECRET_KEY") or getenv("SECRET_KEY") or None
     JWT_ALGORITHM: str = getenv("JWT_ALGORITHM", "HS256")
     ACCESS_TOKEN_EXPIRE_MINUTES: int = int(getenv("ACCESS_TOKEN_EXPIRE_MINUTES", "60"))
 
@@ -34,5 +40,10 @@ class Settings:
     MAIL_FROM_NAME: str = getenv("MAIL_FROM_NAME", "GIG")
     # true: print emails in the server window instead of sending them (local development)
     EMAIL_DEBUG_CONSOLE: bool = _flag("EMAIL_DEBUG_CONSOLE")
+
+    # Browser origins allowed to call the API directly (comma-separated), e.g. the Vercel frontend.
+    # Empty = no CORS headers, which is right for the local Vite proxy.
+    CORS_ORIGINS: list[str] = _list("CORS_ORIGINS")
+
 
 settings = Settings()

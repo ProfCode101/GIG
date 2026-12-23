@@ -26,6 +26,9 @@ def demo(monkeypatch):
     monkeypatch.setitem(app.dependency_overrides, api.verification_user, lambda: user)
     monkeypatch.setitem(app.dependency_overrides, get_db, lambda: None)
     monkeypatch.setattr(service, "save_confirmed_nid", lambda db, user_id, data: None)
+    # [rabeya] these tests cover the in-memory demo flow, not the admin review step
+    monkeypatch.setenv("VERIFICATION_DEMO_AUTO_VERIFY", "1")
+    monkeypatch.setattr(api.review, "submit_for_review", lambda db, user_id, submission_id: None)
     monkeypatch.setattr(service, "analyze_card", lambda image: ({
         "nid_number": "1234567890", "full_name": "Demo user",
         "date_of_birth": None, "ocr_text": "NID 1234567890",

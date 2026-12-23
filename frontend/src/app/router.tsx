@@ -15,8 +15,9 @@ import {
   VerifyEmailPage,
 } from '../features/auth'
 import { CreateTaskPage } from '../features/client'
-import { DashboardPage } from '../features/dashboard'
+import { DashboardPage } from '../features/my-dashboard' // [rabeya] worker dashboard; Nahian's payment list is shown inside it
 import { HomePage } from '../features/home'
+import { EscrowGuidePage, HelpCenterPage, TrustSafetyPage } from '../features/support'
 import { ProfilePage } from '../features/profile'
 
 import {
@@ -30,17 +31,26 @@ import {
 import { MainLayout } from '../shared/components/MainLayout'
 import { BrowseJobsPage, JobDetailPage } from '../features/tasks'
 import { OffersPage } from '../features/offers'
+// [rabeya] admin verification review
+import { AdminRegisterPage, AdminRoute, AdminVerificationQueuePage, AdminVerificationReviewPage } from '../features/admin'
+import { ApprovalStatusPage } from '../features/verification/pages/ApprovalStatusPage'
+import { PublicProfilePage } from '../features/public-profile' // [rabeya] public profiles
+import { JobApplicantsPage, MyJobsPage } from '../features/applicants' // [rabeya] view applicants and hire
 
 export function AppRoutes() {
   return (
     <Routes>
       <Route element={<MainLayout fullWidth />}>
         <Route index element={<HomePage />} />
+        <Route path="how-escrow-works" element={<EscrowGuidePage />} />
+        <Route path="trust-and-safety" element={<TrustSafetyPage />} />
+        <Route path="help" element={<HelpCenterPage />} />
       </Route>
       <Route element={<MainLayout />}>
         <Route path="auth">
           <Route index element={<AuthPage />} />
           <Route path="register" element={<RegisterPage />} />
+          <Route path="admin-register" element={<AdminRegisterPage />} />
           <Route path="verify-email" element={<VerifyEmailPage />} />
           <Route path="forgot-password" element={<PasswordResetRoutes />}>
             <Route index element={<ForgotPasswordPage />} />
@@ -63,7 +73,16 @@ export function AppRoutes() {
         <Route path="payments/jobs/:jobId" element={<FundingPage />} />
         <Route path="dashboard" element={<DashboardPage />} />
         <Route path="profile" element={<ProfilePage />} />
+        <Route path="profiles/:userId" element={<PublicProfilePage />} />
+        <Route path="client/jobs" element={<MyJobsPage />} />
+        <Route path="client/jobs/:jobId/applicants" element={<JobApplicantsPage />} />
+        <Route path="admin" element={<AdminRoute />}>
+          <Route index element={<Navigate to="/admin/verifications" replace />} />
+          <Route path="verifications" element={<AdminVerificationQueuePage />} />
+          <Route path="verifications/:userId" element={<AdminVerificationReviewPage />} />
+        </Route>
         <Route path="verification">
+          <Route path="approval" element={<ApprovalStatusPage />} />
           <Route element={<NationalIdRoutes />}>
             <Route index element={<EmailVerificationPage />} />
             <Route path="national-id" element={<NationalIdUploadPage />} />

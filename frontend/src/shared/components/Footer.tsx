@@ -6,7 +6,7 @@ const columns = [
     links: [
       { to: '/tasks/new', label: 'Post a gig' },
       { to: '/tasks', label: 'Browse categories' },
-      { to: '/', label: 'How escrow works' },
+      { to: '/how-escrow-works', label: 'How escrow works' },
     ],
   },
   {
@@ -21,8 +21,8 @@ const columns = [
     title: 'Company',
     links: [
       { to: '/', label: 'About GIG' },
-      { to: '/', label: 'Trust & safety' },
-      { to: '/', label: 'Help center' },
+      { to: '/trust-and-safety', label: 'Trust & safety' },
+      { to: '/help', label: 'Help center' },
     ],
   },
 ]

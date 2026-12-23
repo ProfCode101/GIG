@@ -1,6 +1,7 @@
 import { Outlet } from 'react-router'
 import { Footer } from './Footer'
 import { Header } from './Header'
+import { ScrollToTop } from './ScrollToTop'
 
 type MainLayoutProps = {
   /** Let pages render edge-to-edge sections instead of the padded content column. */
@@ -10,6 +11,7 @@ type MainLayoutProps = {
 export function MainLayout({ fullWidth = false }: MainLayoutProps) {
   return (
     <div className="flex min-h-dvh flex-col bg-[#f2f6f5] text-[#063830]">
+      <ScrollToTop />
       <Header />
       <main
         className={

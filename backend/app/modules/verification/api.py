@@ -11,6 +11,7 @@ from app.core.database import get_db
 from app.modules.auth.dependencies import CurrentUser
 from app.modules.users.models import User
 from app.modules.verification import service
+from app.modules.verification import review  # [rabeya] admin review
 from app.modules.verification.schema import (
     AnalyzedCard, ConfirmNidInput, ConfirmNidResult, FaceCheck, LivelinessInput, LivelinessResult, VerificationStatus,
 )
@@ -58,11 +59,13 @@ def analyze(
     response.headers["Cache-Control"] = "no-store"
     with verification_errors():
         try:
-            scanned, portrait = service.analyze_card(read_image(image))
+            payload = read_image(image)
+            scanned, portrait = service.analyze_card(payload)
         except (service.InvalidImage, service.InvalidDocument):
             service.verification_store.start(user.id, portrait=None)
             raise
         submission_id = service.verification_store.start(user.id, portrait)
+        review.stage_document(user.id, submission_id, payload)
     return AnalyzedCard(**scanned, submission_id=submission_id)
 
 
@@ -84,13 +87,16 @@ def face_check(
         portrait, revision = service.verification_store.begin_face(user.id, submission_id)
         result = service.compare_faces(portrait, selfie)
         service.verification_store.save_face(user.id, submission_id, revision, result.matched)
+        review.stage_selfie(user.id, submission_id, selfie, result.matched, result.score)
     return FaceCheck(matched=result.matched, score=result.score, face_revision=revision)
 
 
 @router.post("/liveliness", response_model=LivelinessResult)
-def liveliness(user: VerificationUser, data: LivelinessInput) -> LivelinessResult:
+def liveliness(user: VerificationUser, data: LivelinessInput, db: Database) -> LivelinessResult:
     with verification_errors():
         service.verification_store.save_liveliness(user.id, data.submission_id, data.face_revision, data.passed)
+        if data.passed:
+            review.submit_for_review(db, user.id, data.submission_id)
     return LivelinessResult(passed=data.passed)
 
 

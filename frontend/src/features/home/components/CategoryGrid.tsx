@@ -1,7 +1,7 @@
 import { Link } from 'react-router'
 import { categories } from '../content'
-import { LandingIcon } from './LandingIcon'
-import { LandingSection, SectionHeading } from './LandingSection'
+import { LandingIcon } from '../../../shared/components/LandingIcon'
+import { LandingSection, SectionHeading } from '../../../shared/components/LandingSection'
 
 export function CategoryGrid() {
   return (
