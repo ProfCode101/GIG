@@ -3,6 +3,7 @@ import os
 import re
 from PIL import Image
 import subprocess
+import logging
 from dataclasses import dataclass
 from datetime import datetime, timedelta, timezone
 from io import BytesIO
@@ -266,25 +267,34 @@ def _png(image) -> bytes:
     return encoded.tobytes()
 
 
+logger = logging.getLogger(__name__)
+
+
 def _ocr(card, *, languages: str | None = None) -> str:
     image = _png(card)
 
     # Downscale to limit Tesseract memory and CPU usage
     img = Image.open(io.BytesIO(image))
     max_size = 1200
+
     if max(img.size) > max_size:
         ratio = max_size / max(img.size)
         img = img.resize(
             (int(img.width * ratio), int(img.height * ratio)),
             Image.LANCZOS,
         )
+
     if img.mode != "L":
         img = img.convert("L")
+
     buf = io.BytesIO()
     img.save(buf, format="PNG")
     image = buf.getvalue()
 
-    lang = languages or getenv("VERIFICATION_OCR_LANGUAGES", "ben+eng")
+    lang = languages or getenv(
+        "VERIFICATION_OCR_LANGUAGES", "ben+eng"
+    )
+
     # Force single thread — critical on 0.1 CPU
     env = {**os.environ, "OMP_THREAD_LIMIT": "1"}
 
@@ -293,20 +303,70 @@ def _ocr(card, *, languages: str | None = None) -> str:
             [
                 "tesseract", "stdin", "stdout",
                 "-l", lang,
-                "--psm", "6",
+                "--psm", "11",
                 "--threads", "1",
             ],
             input=image,
             capture_output=True,
             check=True,
-            timeout=25,   # slightly more headroom, but see below
+            timeout=50,
             env=env,
         )
+
     except subprocess.TimeoutExpired as exc:
-        raise ProcessorUnavailable("OCR timed out. Try a smaller/clearer image.") from exc
-    except (OSError, subprocess.SubprocessError) as exc:
-        raise ProcessorUnavailable("OCR is unavailable. Check Tesseract and its language files.") from exc
-    return result.stdout.decode("utf-8", errors="replace").strip()
+        logger.error(
+            "Tesseract OCR timed out after %s seconds. Languages: %s",
+            exc.timeout,
+            lang,
+        )
+        raise ProcessorUnavailable(
+            "OCR timed out. Try a smaller/clearer image."
+        ) from exc
+
+    except FileNotFoundError as exc:
+        logger.exception(
+            "Tesseract executable not found. Check installation and PATH."
+        )
+        raise ProcessorUnavailable(
+            "OCR executable is unavailable."
+        ) from exc
+
+    except subprocess.CalledProcessError as exc:
+        stderr = (
+            exc.stderr.decode("utf-8", errors="replace")
+            if exc.stderr else ""
+        )
+
+        logger.error(
+            "Tesseract failed. Exit code: %s, Languages: %s, Error: %s",
+            exc.returncode,
+            lang,
+            stderr,
+        )
+
+        raise ProcessorUnavailable(
+            "OCR processing failed. Check Tesseract language configuration."
+        ) from exc
+
+    except OSError as exc:
+        logger.exception(
+            "OS error while executing Tesseract: %s", exc
+        )
+        raise ProcessorUnavailable(
+            "OCR execution is unavailable."
+        ) from exc
+
+    except subprocess.SubprocessError as exc:
+        logger.exception(
+            "Unexpected Tesseract subprocess error: %s", exc
+        )
+        raise ProcessorUnavailable(
+            "OCR execution failed."
+        ) from exc
+
+    return result.stdout.decode(
+        "utf-8", errors="replace"
+    ).strip()
 
 def _red_text_image(card):
     import cv2
@@ -414,28 +474,66 @@ def _parent_name(text: str, label: str) -> str | None:
     return None
 
 
+
 def analyze_card(payload: bytes) -> tuple[dict, bytes]:
     card = decode_image(payload)
-    text = _ocr(card)
+
+    try:
+        text = _ocr(card)
+    except ProcessorUnavailable as exc:
+        raise ProcessorUnavailable(
+            f"OCR failed at initial card recognition: {exc}"
+        ) from exc
+
     red_image = _red_text_image(card)
-    red_text = _ocr(red_image) if red_image is not None else ""
+
+    red_text = ""
+    if red_image is not None:
+        try:
+            red_text = _ocr(red_image)
+        except ProcessorUnavailable as exc:
+            raise ProcessorUnavailable(
+                f"OCR failed at red-text recognition: {exc}"
+            ) from exc
+
     if red_text and red_text not in text:
         text = f"{text}\n\n{red_text}".strip()
+
     nid_number = _nid_number(text)
     dates = _dates(text, labeled=True) or _dates(red_text, labeled=False)
-    if not dates and red_image is not None and getenv("VERIFICATION_OCR_LANGUAGES", "ben+eng") == "ben+eng":
-        english_text = _ocr(red_image, languages="eng")
-        dates = _dates(english_text, labeled=True) or _dates(english_text, labeled=False)
-    name = re.search(r"(?im)^\s*(?:Name|নাম)\s*[:：]\s*([^\n]+)", text)
+
+    if (
+        not dates
+        and red_image is not None
+        and getenv("VERIFICATION_OCR_LANGUAGES", "ben+eng") == "ben+eng"
+    ):
+        try:
+            english_text = _ocr(red_image, languages="eng")
+        except ProcessorUnavailable as exc:
+            raise ProcessorUnavailable(
+                f"OCR failed at English date recognition: {exc}"
+            ) from exc
+
+        dates = (
+            _dates(english_text, labeled=True)
+            or _dates(english_text, labeled=False)
+        )
+
+    name = re.search(
+        r"(?im)^\s*(?:Name|নাম)\s*[:：]\s*([^\n]+)", text
+    )
 
     x, y, width, height = _one_face(card)[:4].astype(int)
     pad = max(width, height) // 2
+
     portrait = card[
-        max(0, y - pad) : min(card.shape[0], y + height + pad),
-        max(0, x - pad) : min(card.shape[1], x + width + pad),
+        max(0, y - pad):min(card.shape[0], y + height + pad),
+        max(0, x - pad):min(card.shape[1], x + width + pad),
     ]
+
     if portrait.size == 0:
         raise InvalidImage("Could not crop the card portrait")
+
     return {
         "nid_number": nid_number,
         "full_name": name.group(1).strip() if name else None,
@@ -444,6 +542,7 @@ def analyze_card(payload: bytes) -> tuple[dict, bytes]:
         "date_of_birth": dates.pop() if len(dates) == 1 else None,
         "ocr_text": text,
     }, _png(portrait)
+
 
 
 def compare_faces(portrait: bytes, selfie: bytes) -> FaceComparison:
