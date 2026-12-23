@@ -1,3 +1,4 @@
+import { JobChat } from '../../chat/components/JobChat'
 import { useEffect, useState } from 'react'
 import { Link, useParams } from 'react-router'
 import { getEscrow, escrowAction } from '../api'
@@ -60,6 +61,7 @@ export function EscrowPage() {
       {state.refunds.length > 0 && <div className="mt-6"><h2 className="font-semibold">Refund records</h2><ul className="mt-2 space-y-2 text-sm">{state.refunds.map(r => <li key={r.id}>{money(r.amount_poisha)} · {r.reason.replaceAll('_', ' ')} · {r.status} {r.simulated && '(simulated)'}{state.role === 'client' && ['pending', 'manual_review', 'failed_retryable'].includes(r.status) && <Button className="ml-3" variant="secondary" disabled={busy} onClick={() => void act(`refunds/${r.id}/simulate`)}>Simulate refund</Button>}</li>)}</ul></div>}
       <Button className="mt-5" variant="secondary" disabled={busy} onClick={async () => { setBusy(true); setError(''); try { setState(await getEscrow(jobId)) } catch (e) { setError(errorMessage(e)) } finally { setBusy(false) } }}>Refresh status</Button>
     </>}
+    {state?.chat_available && <JobChat key={jobId} jobId={jobId} />}
     <Link className="mt-5 block text-sm font-semibold text-[#12684f] underline" to="/dashboard">Back to dashboard</Link>
   </section>
 }

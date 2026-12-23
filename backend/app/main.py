@@ -87,6 +87,8 @@ app.include_router(reviews_router)
 app.include_router(notifications_router)
 app.include_router(payments_router)
 
+from app.modules.chat.api import router as chat_router
+app.include_router(chat_router)
 from app.modules.admin.api import router as admin_router  # [rabeya] admin verification review
 app.include_router(admin_router)
 from app.modules.public_profiles.api import router as public_profiles_router  # [rabeya] public profiles

@@ -126,3 +126,13 @@ class ConversationRead(Base):
 
     conversation: Mapped[Conversation] = relationship(foreign_keys=[conversation_id])
     user: Mapped[User] = relationship(foreign_keys=[user_id])
+
+
+class ChatTicket(Base):
+    __tablename__ = 'chat_tickets'
+    token_hash: Mapped[str] = mapped_column(String(64), primary_key=True)
+    user_id: Mapped[UUID] = mapped_column(Uuid, ForeignKey('users.id'))
+    job_id: Mapped[UUID] = mapped_column(Uuid, ForeignKey('jobs.id'))
+    issued_at: Mapped[int] = mapped_column(BigInteger)
+    auth_expires_at: Mapped[int] = mapped_column(BigInteger)
+    expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))

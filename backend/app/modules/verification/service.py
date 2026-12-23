@@ -1,4 +1,7 @@
+import io
+import os
 import re
+from PIL import Image
 import subprocess
 from dataclasses import dataclass
 from datetime import datetime, timedelta, timezone
@@ -265,18 +268,45 @@ def _png(image) -> bytes:
 
 def _ocr(card, *, languages: str | None = None) -> str:
     image = _png(card)
+
+    # Downscale to limit Tesseract memory and CPU usage
+    img = Image.open(io.BytesIO(image))
+    max_size = 1200
+    if max(img.size) > max_size:
+        ratio = max_size / max(img.size)
+        img = img.resize(
+            (int(img.width * ratio), int(img.height * ratio)),
+            Image.LANCZOS,
+        )
+    if img.mode != "L":
+        img = img.convert("L")
+    buf = io.BytesIO()
+    img.save(buf, format="PNG")
+    image = buf.getvalue()
+
+    lang = languages or getenv("VERIFICATION_OCR_LANGUAGES", "ben+eng")
+    # Force single thread — critical on 0.1 CPU
+    env = {**os.environ, "OMP_THREAD_LIMIT": "1"}
+
     try:
         result = subprocess.run(
             [
-                "tesseract", "stdin", "stdout", "-l",
-                languages or getenv("VERIFICATION_OCR_LANGUAGES", "ben+eng"), "--psm", "11",
+                "tesseract", "stdin", "stdout",
+                "-l", lang,
+                "--psm", "6",
+                "--threads", "1",
             ],
-            input=image, capture_output=True, check=True, timeout=20,
+            input=image,
+            capture_output=True,
+            check=True,
+            timeout=25,   # slightly more headroom, but see below
+            env=env,
         )
+    except subprocess.TimeoutExpired as exc:
+        raise ProcessorUnavailable("OCR timed out. Try a smaller/clearer image.") from exc
     except (OSError, subprocess.SubprocessError) as exc:
         raise ProcessorUnavailable("OCR is unavailable. Check Tesseract and its language files.") from exc
     return result.stdout.decode("utf-8", errors="replace").strip()
-
 
 def _red_text_image(card):
     import cv2
