@@ -334,18 +334,24 @@ def _ocr(card, *, languages: str | None = None) -> str:
     except subprocess.CalledProcessError as exc:
         stderr = (
             exc.stderr.decode("utf-8", errors="replace")
-            if exc.stderr else ""
+            if exc.stderr else "No stderr returned"
+        )
+
+        stdout = (
+            exc.stdout.decode("utf-8", errors="replace")
+            if exc.stdout else ""
         )
 
         logger.error(
-            "Tesseract failed. Exit code: %s, Languages: %s, Error: %s",
+            "Tesseract failure | exit=%s | lang=%s | stderr=%s",
             exc.returncode,
             lang,
             stderr,
         )
 
+        # TEMPORARY DEBUGGING: expose the actual error
         raise ProcessorUnavailable(
-            "OCR processing failed. Check Tesseract language configuration."
+            f"Tesseract exit code {exc.returncode}: {stderr[:1000]}"
         ) from exc
 
     except OSError as exc:
