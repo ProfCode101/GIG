@@ -1,5 +1,5 @@
 export interface EscrowWorkspace {
-  simulation: boolean; job_id: string; title: string; job_status: string; role: 'client' | 'worker'
+  chat_available: boolean; simulation: boolean; job_id: string; title: string; job_status: string; role: 'client' | 'worker'
   escrow_status: string | null; held_poisha: number; agreed_price_poisha: number | null
   commission_poisha: number; worker_earnings_poisha: number; delivery_note: string | null
   payout_status: string | null
