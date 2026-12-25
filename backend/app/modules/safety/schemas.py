@@ -78,6 +78,13 @@ class Person(BaseModel):
     account_status: str
 
 
+class ReportedMessage(BaseModel):
+    id: UUID
+    body: str | None
+    sent_at: datetime
+    hidden: bool
+
+
 class AdminReport(BaseModel):
     id: UUID
     reason: ReportReason
@@ -92,6 +99,8 @@ class AdminReport(BaseModel):
     handled_at: datetime | None
     handled_by_name: str | None
     handling_note: str | None
+    source: Literal["profile", "chat"] = "profile"  # where the member reported from
+    message: ReportedMessage | None = None  # the chat message the report is about, if any
 
 
 class AdminReportList(BaseModel):

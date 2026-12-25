@@ -162,6 +162,11 @@ def get_job_review_state(db: Session, user_id: UUID, job_id: UUID) -> dict:
         db.execute(
             text(
                 f"""select j.id, j.title, j.status, j.client_user_id,
+                           case when j.status = 'payment_released'
+                                then j.status_changed_at + make_interval(secs => gig.setting_int('review_window_seconds'))
+                           end as review_deadline,
+                           coalesce(now() > j.status_changed_at
+                                    + make_interval(secs => gig.setting_int('review_window_seconds')), false) as window_closed,
                            cu.id as counterpart_id, {SHORT_NAME_SQL.format(alias="cu")} as counterpart_name
                     from gig.jobs j
                     left join gig.users cu
@@ -196,12 +201,20 @@ def get_job_review_state(db: Session, user_id: UUID, job_id: UUID) -> dict:
     )
     mine = next((r for r in rows if r["reviewer_role"] == my_role), None)
     theirs = next((r for r in rows if r["reviewer_role"] != my_role), None)
+    they_reviewed = theirs is not None or bool(
+        db.execute(
+            text("select 1 from gig.reviews where job_id = :job and reviewer_role <> :role"),
+            {"job": job_id, "role": my_role},
+        ).first()
+    )
 
     reason = None
     if job["status"] != "payment_released":
         reason = "Reviews open once the payment has been released"
     elif mine is not None:
         reason = "You have already reviewed this task"
+    elif job["window_closed"]:
+        reason = "The review period for this task has ended"
 
     return {
         "job_id": job["id"],
@@ -212,6 +225,8 @@ def get_job_review_state(db: Session, user_id: UUID, job_id: UUID) -> dict:
         "counterpart_name": job["counterpart_name"],
         "can_review": reason is None,
         "reason": reason,
+        "review_deadline": job["review_deadline"],
+        "they_reviewed": they_reviewed,
         "my_review": _my_review_out(mine) if mine else None,
         "their_review": _public_review_out(theirs, job["counterpart_name"] or "User") if theirs else None,
     }

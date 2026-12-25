@@ -2,6 +2,7 @@ import { Link } from 'react-router'
 import { Button } from '../../../shared/components/Button'
 import { useAccountSession } from '../../auth'
 import { FundingJobs } from '../../payments/components/FundingJobs'
+import { PendingReviews } from '../../reviews'
 import { ActiveWorkCard } from '../components/ActiveWorkCard'
 import { ApplicationsList } from '../components/ApplicationsList'
 import { EarningsChart } from '../components/EarningsChart'
@@ -128,6 +129,8 @@ export function DashboardPage() {
           {worker && <Link to="/tasks" className={greenButton}>⌕ Find GIG</Link>}
         </div>
       </div>
+
+      <PendingReviews />
 
       {worker ? (
         <WorkerView firstName={firstName} />

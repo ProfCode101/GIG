@@ -37,7 +37,9 @@ _REPORT_COLUMNS = """
     r.handled_at, h.full_name as handled_by_name, r.handling_note,
     a.id as a_id, a.full_name as a_name, a.email as a_email, a.status as a_status,
     b.id as b_id, b.full_name as b_name, b.email as b_email, b.status as b_status,
-    (select count(*) from gig.user_reports x where x.reported_user_id = r.reported_user_id) as against
+    (select count(*) from gig.user_reports x where x.reported_user_id = r.reported_user_id) as against,
+    r.source, r.message_id, m.body as message_body, m.created_at as message_sent_at,
+    (mh.message_id is not null) as message_hidden
 """
 _REPORT_FROM = """
     from gig.user_reports r
@@ -45,6 +47,8 @@ _REPORT_FROM = """
     join gig.users b on b.id = r.reported_user_id
     left join gig.jobs j on j.id = r.job_id
     left join gig.users h on h.id = r.handled_by
+    left join gig.messages m on m.id = r.message_id
+    left join gig.message_hides mh on mh.message_id = r.message_id
 """
 
 
@@ -56,6 +60,11 @@ def _report_out(r) -> dict:
         "reporter": {"user_id": r["a_id"], "full_name": r["a_name"], "email": r["a_email"], "account_status": r["a_status"]},
         "reported": {"user_id": r["b_id"], "full_name": r["b_name"], "email": r["b_email"], "account_status": r["b_status"]},
         "reports_against_reported": r["against"],
+        "source": r["source"],
+        "message": None if r["message_id"] is None else {
+            "id": r["message_id"], "body": r["message_body"], "sent_at": r["message_sent_at"],
+            "hidden": r["message_hidden"],
+        },
     }
 
 

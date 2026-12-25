@@ -14,6 +14,7 @@ from app.modules.chat.models import Conversation
 from app.modules.verification.access import is_identity_verified
 from .models import Escrow, Payment, Refund, Receipt, Payout, PayoutAccount
 from .service import account, transfer, now
+from app.modules.notifications.service import notify
 
 
 def actor(db, role, user_id):
@@ -129,6 +130,8 @@ def start(db, user_id, job_id):
     job.started_at, job.due_window_seconds = now(), seconds
     job.due_at = job.started_at + timedelta(seconds=seconds)
     change_status(db, job, 'in_progress', 'worker', user_id)
+    notify(db, job.client_user_id, 'marked_in_progress', job_id=job.id, entity_type='job', entity_id=job.id,
+           dedupe=f'marked_in_progress:{job.id}')
     db.commit()
     return job
 
@@ -142,6 +145,8 @@ def complete(db, user_id, job_id, note):
     db.add(JobDelivery(job_id=job.id, worker_user_id=user_id, version_no=version, note=note))
     job.completed_at, job.auto_release_at = now(), None
     change_status(db, job, 'completed', 'worker', user_id)
+    notify(db, job.client_user_id, 'delivery_submitted', job_id=job.id, entity_type='job', entity_id=job.id,
+           dedupe=f'delivery_submitted:{job.id}:{version}')
     db.commit()
     return job
 
@@ -182,6 +187,8 @@ def approve(db, user_id, job_id):
     db.add(Receipt(kind='worker_release', user_id=job.hired_worker_user_id, job_id=job.id,
                    ledger_transaction_id=tx, gross_poisha=e.agreed_price_poisha, commission_poisha=commission,
                    net_poisha=net, commission_rate_bps=e.commission_rate_bps))
+    notify(db, job.hired_worker_user_id, 'payment_released', job_id=job.id, entity_type='job', entity_id=job.id,
+           dedupe=f'payment_released:{job.id}')
     db.commit()
     return job
 
@@ -200,6 +207,11 @@ def cancel(db, user_id, job_id):
     db.flush()
     job.cancellation_reason, job.auto_release_at = 'client_cancelled', None
     change_status(db, job, 'cancelled', 'client', user_id)
+    notify(db, job.client_user_id, 'refund_sent', job_id=job.id, entity_type='job', entity_id=job.id,
+           dedupe=f'refund_sent:{job.id}')
+    if job.hired_worker_user_id:
+        notify(db, job.hired_worker_user_id, 'job_cancelled', job_id=job.id, entity_type='job', entity_id=job.id,
+               dedupe=f'job_cancelled:{job.id}')
     db.commit()
     return job
 
@@ -231,6 +243,8 @@ def payout(db, user_id, job_id):
     result.status, result.settle_txn_id = 'succeeded', sent
     result.sent_at, result.completed_at = now(), now()
     result.aggregator_payout_ref = f'SIMULATED-PAYOUT-{result.id}'
+    notify(db, user_id, 'payout_sent', job_id=job.id, entity_type='payout', entity_id=result.id,
+           dedupe=f'payout_sent:{result.id}')
     db.commit()
     return result
 

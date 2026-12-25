@@ -56,6 +56,27 @@ export type AdminReport = {
   handled_at: string | null
   handled_by_name: string | null
   handling_note: string | null
+  /** Where the member reported from: a profile menu or a job chat. */
+  source: 'profile' | 'chat'
+  /** The chat message the report is about, if one was chosen. */
+  message: { id: string; body: string | null; sent_at: string; hidden: boolean } | null
+}
+
+export type ChatTranscriptMessage = {
+  id: string
+  sender_name: string
+  is_reported_member: boolean
+  body: string
+  created_at: string
+  hidden: boolean
+  hidden_reason: string | null
+}
+
+export type ChatTranscript = {
+  report_id: string
+  job_title: string | null
+  reported_message_id: string | null
+  messages: ChatTranscriptMessage[]
 }
 
 export type AdminReportList = { items: AdminReport[]; total: number; counts: Record<ReportStatus, number> }

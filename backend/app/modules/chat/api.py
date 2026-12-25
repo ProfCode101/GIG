@@ -10,7 +10,8 @@ from sqlalchemy.orm import Session
 from app.core.database import get_db, SessionLocal
 from app.modules.auth.dependencies import CurrentUser, bearer_scheme
 from app.core.config import settings
-from . import service
+from app.modules.admin.dependencies import AdminUser
+from . import reports, service
 
 router = APIRouter(prefix='/chat', tags=['Chat'])
 Database = Annotated[Session, Depends(get_db)]
@@ -20,6 +21,24 @@ Database = Annotated[Session, Depends(get_db)]
 def history(job_id: UUID, user: CurrentUser, db: Database,
             after: Annotated[int, Query(ge=0)] = 0, before: Annotated[int | None, Query(ge=1)] = None):
     return service.history(db, job_id, user.id, after, before)
+
+
+@router.post('/jobs/{job_id}/report', status_code=201, response_model=reports.ChatReportCreated)
+def report(job_id: UUID, data: reports.ChatReportCreate, user: CurrentUser, db: Database):
+    """Report the other person in this job's chat (optionally one of their messages) to the admins."""
+    return reports.report_chat(db, user.id, job_id, data)
+
+
+@router.get('/admin/reports/{report_id}/transcript')
+def report_transcript(report_id: UUID, _admin: AdminUser, db: Database):
+    """Admins: the whole conversation behind a report, hidden messages included."""
+    return reports.transcript(db, report_id)
+
+
+@router.post('/admin/reports/{report_id}/messages/{message_id}/hide')
+def hide_message(report_id: UUID, message_id: UUID, data: reports.HideRequest, admin: AdminUser, db: Database):
+    """Admins: hide a message from both people. The text is kept as evidence."""
+    return reports.hide_message(db, admin.id, report_id, message_id, data.reason)
 
 
 @router.post('/jobs/{job_id}/ticket')

@@ -94,6 +94,8 @@ class JobReviewState(BaseModel):
     counterpart_name: str | None
     can_review: bool
     reason: str | None  # why I cannot review right now
+    review_deadline: datetime | None  # reviews close at this time (14 days after the payment is released)
+    they_reviewed: bool  # the other person has reviewed me (its text stays hidden until it is revealed)
     my_review: ReviewOut | None
     their_review: PublicReviewOut | None  # only filled once both reviews are revealed
 

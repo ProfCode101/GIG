@@ -32,6 +32,7 @@ from app.modules.auth.models import AuthAttempt, EmailOtp, PasswordResetToken
 from app.modules.auth.schemas import AccountOut, LoginOut, OtpSentOut, RegisterRequest, ResetTokenOut, TokenOut
 from app.modules.profiles.models import ClientProfile, GigWorkerProfile
 from app.modules.users.models import User
+from app.modules.notifications.service import notify
 
 logger = logging.getLogger("uvicorn.error")
 
@@ -267,6 +268,9 @@ def reset_password(
     if user.email_verified_at is None:
         user.email_verified_at = now
     _close_open_email_otps(db, user.email, EMAIL_RESET_PURPOSE)
+    # In the bell only: the "password changed" email is sent below.
+    notify(db, user.id, "password_changed", entity_type="user", entity_id=user.id,
+           dedupe=f"password_changed:{user.id}:{now.isoformat()}", send_email=False)
     db.commit()
 
     if background is not None:
@@ -703,6 +707,9 @@ def change_password(
     # used so the new token below, made right after, is never older than this.
     user.password_updated_at = datetime.now(timezone.utc)
     user.failed_login_attempts = 0
+    # In the bell only: the "password changed" email is sent below.
+    notify(db, user.id, "password_changed", entity_type="user", entity_id=user.id,
+           dedupe=f"password_changed:{user.id}:{user.password_updated_at.isoformat()}", send_email=False)
     db.commit()
 
     if user.email:
