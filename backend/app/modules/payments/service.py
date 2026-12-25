@@ -4,6 +4,7 @@ from fastapi import HTTPException
 from sqlalchemy import select, text
 from sqlalchemy.dialects.postgresql import insert
 from app.integrations import payment as gateway
+from app.modules.notifications.service import notify
 from app.modules.jobs.models import Job
 from app.modules.platform.models import PlatformSetting
 from .models import Payment, PaymentEvent, Escrow, LedgerAccount, LedgerEntry, LedgerTransaction, Receipt, Refund
@@ -109,6 +110,8 @@ def process(db, data):
             escrow.status, escrow.deposited_poisha, escrow.held_poisha, escrow.funded_at = 'held', p.escrow_amount_poisha, p.escrow_amount_poisha, now()
             job.status = 'funded'
             job.moderation_state = 'pending'
+            notify(db, p.client_user_id, 'job_funded', job_id=job.id, entity_type='payment', entity_id=p.id,
+                   dedupe=f'job_funded:{job.id}')
             db.add(Receipt(kind='client_payment', user_id=p.client_user_id, job_id=job.id, payment_id=p.id, ledger_transaction_id=tx, gross_poisha=p.amount_poisha, gateway_charge_poisha=p.gateway_charge_poisha, net_poisha=p.escrow_amount_poisha))
         else:
             tx = transfer(db, p, 'UNALLOCATED_REFUND', client, account(db, 'client_refund_payable', owner=p.client_user_id), p.escrow_amount_poisha)

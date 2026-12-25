@@ -7,6 +7,7 @@ import type {
   AdminMemberList,
   AdminReport,
   AdminReportList,
+  ChatTranscript,
   BlockedUser,
   Relationship,
   ReportBody,
@@ -66,4 +67,14 @@ export function suspendMember(userId: string, reason: string, reportId?: string)
 
 export function reactivateMember(userId: string): Promise<AdminMember> {
   return apiPost(`/admin/users/${id(userId)}/reactivate`)
+}
+
+/** Admins: the job conversation behind a chat report, hidden messages included. */
+export function getReportTranscript(reportId: string, signal?: AbortSignal): Promise<ChatTranscript> {
+  return apiGet(`/chat/admin/reports/${id(reportId)}/transcript`, signal)
+}
+
+/** Admins: hide a chat message from both members. Its text is kept as evidence. */
+export function hideReportMessage(reportId: string, messageId: string, reason: string): Promise<ChatTranscript> {
+  return apiPost(`/chat/admin/reports/${id(reportId)}/messages/${id(messageId)}/hide`, { reason })
 }

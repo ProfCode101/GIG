@@ -1,9 +1,9 @@
-"""Notifications: list mine, count the unread ones, and mark them as read.
+"""Notifications: list mine, count the unread ones, mark them as read, and choose email alerts.
 
-The database creates the notifications itself. When someone applies, is hired, gets paid,
-delivers work, reviews you or a dispute is decided, the matching database function calls
-notify() (see gig_schema.sql). So no other module needs to be changed. This file only reads
-my notifications and writes the readable text for each notification type.
+Notifications are created by the database function gig.notify(). Some database functions call it
+themselves (a new application, a verification decision); Python code calls it through notify()
+below. gig.notify() also queues an email delivery when the user's preferences ask for one;
+delivery.py sends those emails.
 """
 
 from uuid import UUID
@@ -44,6 +44,60 @@ MESSAGES: dict[str, tuple[str, str]] = {
 DEFAULT_MESSAGE = ("Notification", "You have a new update.")
 
 
+# ---------- create ----------
+
+
+def notify(
+    db: Session,
+    user_id: UUID,
+    type_code: str,
+    *,
+    job_id: UUID | None = None,
+    entity_type: str | None = None,
+    entity_id: UUID | None = None,
+    dedupe: str | None = None,
+    send_email: bool = True,
+) -> None:
+    """Add a notification to the user's bell, and queue its email if their preferences ask for one.
+
+    Does not commit: it becomes part of the caller's transaction, so the notification exists only
+    if the action it describes was saved. A repeated dedupe key is ignored.
+    send_email=False is for actions that already send their own email (it needs a dedupe key).
+    """
+    if not send_email and dedupe is None:
+        raise ValueError("send_email=False needs a dedupe key")
+    db.execute(
+        text(
+            """select gig.notify(cast(:user as uuid), :kind, cast(:job as uuid), :etype,
+                                 cast(:entity as uuid), '{}'::jsonb, :dedupe)"""
+        ),
+        {
+            "user": str(user_id),
+            "kind": type_code,
+            "job": str(job_id) if job_id else None,
+            "etype": entity_type,
+            "entity": str(entity_id) if entity_id else None,
+            "dedupe": dedupe,
+        },
+    )
+    if not send_email:
+        db.execute(
+            text(
+                """update gig.notification_deliveries
+                   set status = 'skipped', last_error = 'This action sends its own email'
+                   where status = 'pending'
+                     and notification_id = (select id from gig.notifications where dedupe_key = :dedupe)"""
+            ),
+            {"dedupe": dedupe},
+        )
+
+
+def render(type_code: str, job_title: str | None) -> tuple[str, str]:
+    """The (title, message) a person reads for one notification."""
+    title, template = MESSAGES.get(type_code, DEFAULT_MESSAGE)
+    return title, template.format(job=job_title or "your task")
+
+
 # ---------- small helpers ----------
 
 
@@ -60,13 +114,13 @@ def _unread_count(db: Session, user_id: UUID) -> int:
 
 
 def _notification_out(row) -> dict:
-    title, template = MESSAGES.get(row["type_code"], DEFAULT_MESSAGE)
+    title, message = render(row["type_code"], row["job_title"])
     return {
         "id": row["id"],
         "type": row["type_code"],
         "category": row["category"],
         "title": title,
-        "message": template.format(job=row["job_title"] or "your task"),
+        "message": message,
         "job_id": row["job_id"],
         "is_read": row["read_at"] is not None,
         "created_at": row["created_at"],
@@ -143,3 +197,72 @@ def mark_all_read(db: Session, user_id: UUID) -> dict:
     count = _unread_count(db, user_id)
     db.commit()
     return {"unread_count": count}
+
+# ---------- email preferences ----------
+# Mandatory types (money, account and safety events) always follow their default and cannot be changed.
+# For the others, a row in notification_preferences overrides the type's default. gig.notify() reads
+# the same rows when it decides whether to queue an email.
+
+
+def list_preferences(db: Session, user_id: UUID) -> dict:
+    rows = (
+        db.execute(
+            text(
+                """select nt.code, nt.category, nt.mandatory,
+                          case when nt.mandatory then nt.default_email
+                               else coalesce(p.enabled, nt.default_email) end as email_enabled
+                   from gig.notification_types nt
+                   left join gig.notification_preferences p
+                          on p.type_code = nt.code and p.user_id = :uid and p.channel = 'email'
+                   order by nt.mandatory, nt.category, nt.code"""
+            ),
+            {"uid": user_id},
+        )
+        .mappings()
+        .all()
+    )
+    return {
+        "items": [
+            {
+                "type": r["code"],
+                "category": r["category"],
+                "title": MESSAGES.get(r["code"], DEFAULT_MESSAGE)[0],
+                "mandatory": r["mandatory"],
+                "email_enabled": r["email_enabled"],
+            }
+            for r in rows
+        ]
+    }
+
+
+def update_preferences(db: Session, user_id: UUID, changes: list[tuple[str, bool]]) -> dict:
+    """Turn email on or off for optional notification types. Mandatory types are refused."""
+    codes = [code for code, _ in changes]
+    known = dict(
+        db.execute(
+            text("select code, mandatory from gig.notification_types where code = any(:codes)"),
+            {"codes": codes},
+        ).all()
+    )
+    unknown = [code for code in codes if code not in known]
+    if unknown:
+        raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, f"Unknown notification type: {unknown[0]}")
+    locked = [code for code in codes if known[code]]
+    if locked:
+        title = MESSAGES.get(locked[0], DEFAULT_MESSAGE)[0]
+        raise HTTPException(
+            status.HTTP_400_BAD_REQUEST, f'"{title}" emails are required and cannot be turned off'
+        )
+
+    for code, enabled in changes:
+        db.execute(
+            text(
+                """insert into gig.notification_preferences (user_id, type_code, channel, enabled, updated_at)
+                   values (:uid, :code, 'email', :enabled, now())
+                   on conflict (user_id, type_code, channel)
+                   do update set enabled = excluded.enabled, updated_at = now()"""
+            ),
+            {"uid": user_id, "code": code, "enabled": enabled},
+        )
+    db.commit()
+    return list_preferences(db, user_id)

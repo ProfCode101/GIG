@@ -17,6 +17,8 @@ import {
 import { CreateTaskPage } from '../features/client'
 import { DashboardPage } from '../features/my-dashboard' // [rabeya] worker dashboard; Nahian's payment list is shown inside it
 import { HomePage } from '../features/home'
+import { NotificationsPage } from '../features/notifications'
+import { ReviewPage } from '../features/reviews'
 import { EscrowGuidePage, HelpCenterPage, TrustSafetyPage } from '../features/support'
 import { ProfilePage } from '../features/profile'
 
@@ -78,6 +80,8 @@ export function AppRoutes() {
         <Route path="client/jobs" element={<MyJobsPage />} />
         <Route path="client/jobs/:jobId/applicants" element={<JobApplicantsPage />} />
         <Route path="activity" element={<ActivityPage />} />
+        <Route path="notifications" element={<NotificationsPage />} />
+        <Route path="reviews/:jobId" element={<ReviewPage />} />
         <Route path="admin" element={<AdminRoute />}>
           <Route index element={<Navigate to="/admin/verifications" replace />} />
           <Route path="verifications" element={<AdminVerificationQueuePage />} />

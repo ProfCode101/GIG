@@ -52,15 +52,23 @@ def health_check(db: Annotated[Session, Depends(get_db)]) -> dict[str, str]:
 @asynccontextmanager
 async def lifespan(app):
     from app.modules.moderation.service import worker_loop
+    from app.modules.notifications.delivery import worker_loop as notification_email_loop
+    from app.modules.reviews.visibility import worker_loop as review_visibility_loop
     from app.modules.admin.demo_seed import ensure_demo_accounts  # [rabeya] demo accounts from .env
     await asyncio.to_thread(ensure_demo_accounts)
-    task = asyncio.create_task(worker_loop())
+    tasks = [
+        asyncio.create_task(worker_loop()),
+        asyncio.create_task(notification_email_loop()),
+        asyncio.create_task(review_visibility_loop()),
+    ]
     try:
         yield
     finally:
-        task.cancel()
-        with suppress(asyncio.CancelledError):
-            await task
+        for task in tasks:
+            task.cancel()
+        for task in tasks:
+            with suppress(asyncio.CancelledError):
+                await task
 
 
 app = FastAPI(lifespan=lifespan)

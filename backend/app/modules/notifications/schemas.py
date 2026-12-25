@@ -3,7 +3,7 @@
 from datetime import datetime
 from uuid import UUID
 
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 
 
 class NotificationOut(BaseModel):
@@ -27,3 +27,24 @@ class NotificationListOut(BaseModel):
 
 class UnreadCountOut(BaseModel):
     unread_count: int
+
+
+class PreferenceOut(BaseModel):
+    type: str
+    category: str
+    title: str
+    mandatory: bool  # mandatory types always email, and the user cannot turn them off
+    email_enabled: bool
+
+
+class PreferenceListOut(BaseModel):
+    items: list[PreferenceOut]
+
+
+class PreferenceChange(BaseModel):
+    type: str = Field(min_length=1, max_length=40)
+    email_enabled: bool
+
+
+class PreferenceUpdate(BaseModel):
+    items: list[PreferenceChange] = Field(min_length=1, max_length=50)

@@ -41,8 +41,11 @@ def history(db, job_id, user_id, after=0, before=None):
     rows = list(db.scalars(query.order_by(Message.seq.asc() if forward else Message.seq.desc()).limit(100)))
     if not forward:
         rows.reverse()
-    hidden = set(db.scalars(select(MessageHide.message_id).where(MessageHide.message_id.in_([m.id for m in rows])))) if rows else set()
+    # Every hidden message in this conversation, so open chats can also blank messages already on screen.
+    hidden = set(db.scalars(select(MessageHide.message_id).join(Message, Message.id == MessageHide.message_id)
+                            .where(Message.conversation_id == room.id)))
     return {'conversation_id': str(room.id), 'user_id': str(user_id), 'title': job.title, 'writable': writable(job),
+            'hidden_ids': [str(message_id) for message_id in hidden],
             'messages': [{'id': str(m.id), 'seq': m.seq, 'sender_id': str(m.sender_user_id) if m.sender_user_id else None,
                           'body': '[Message hidden]' if m.id in hidden else m.body if m.kind == 'text' else '[System event]' if m.kind == 'system' else '[Attachment]',
                           'created_at': m.created_at.isoformat()} for m in rows]}

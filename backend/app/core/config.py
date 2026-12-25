@@ -28,6 +28,8 @@ class Settings:
     SHURJOPAY_PREFIX = getenv("SHURJOPAY_PREFIX", "NOK")
     PAYMENT_BACKEND_URL = getenv("PAYMENT_BACKEND_URL", "http://localhost:8000").rstrip("/")
     PAYMENT_FRONTEND_URL = getenv("PAYMENT_FRONTEND_URL", "http://localhost:5173").rstrip("/")
+    # Public address of the frontend, for links in notification emails.
+    FRONTEND_URL = (getenv("FRONTEND_URL") or PAYMENT_FRONTEND_URL).rstrip("/")
 
     CHAT_ALLOWED_ORIGINS = getenv("CHAT_ALLOWED_ORIGINS", "http://localhost:5173,http://127.0.0.1:5173")
 

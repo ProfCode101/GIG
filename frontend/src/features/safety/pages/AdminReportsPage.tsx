@@ -3,6 +3,7 @@ import { Link, useSearchParams } from 'react-router'
 import { errorMessage } from '../../../shared/api/apiClient'
 import { decideReport, listReports } from '../api'
 import { AdminTabs } from '../components/AdminTabs'
+import { ChatEvidence } from '../components/ChatEvidence'
 import { SuspendDialog } from '../components/SuspendDialog'
 import { useLoad } from '../hooks'
 import { dateTime, reasonLabel } from '../service'
@@ -35,7 +36,7 @@ export function AdminReportsPage() {
           <span className="inline-flex rounded-full bg-[#03332b] px-3 py-1.5 text-xs font-semibold tracking-wide text-white uppercase">Admin panel</span>
           <h1 id="reports-title" className="mt-4 text-3xl font-semibold tracking-tight sm:text-4xl">Member reports</h1>
           <p className="mt-3 max-w-2xl text-sm leading-relaxed text-[#526d65]">
-            Members report each other from the ⋮ menu on a profile. Close each report with a note, and suspend the account if needed.
+            Members report each other from the ⋮ menu on a profile or from a job chat. Close each report with a note, and suspend the account if needed.
           </p>
         </div>
         <button type="button" onClick={reports.reload} disabled={reports.loading} className={smallButton}>Refresh</button>
@@ -103,6 +104,7 @@ function ReportCard({ report, onChanged }: { report: AdminReport; onChanged: () 
     <li className="rounded-2xl border border-[#d7e2de] bg-white p-5">
       <div className="flex flex-wrap items-center gap-2">
         <span className="rounded-full bg-red-50 px-2.5 py-1 text-xs font-semibold text-red-800">⚑ {reasonLabel(report.reason)}</span>
+        {report.source === 'chat' && <span className="rounded-full bg-[#e6f6f1] px-2.5 py-1 text-xs font-semibold text-[#12684f]">💬 Chat</span>}
         <span className="text-xs text-[#526d65]">Reported {dateTime(report.created_at)}</span>
         {report.reports_against_reported > 1 && (
           <span className="rounded-full bg-amber-100 px-2.5 py-1 text-xs font-semibold text-amber-900">{report.reports_against_reported} reports about this member</span>
@@ -128,6 +130,7 @@ function ReportCard({ report, onChanged }: { report: AdminReport; onChanged: () 
       </dl>
       {report.job_title && <p className="mt-3 text-sm"><span className="text-[#526d65]">Related task:</span> <strong>{report.job_title}</strong></p>}
       <p className="mt-3 rounded-xl bg-[#f2f6f5] p-4 text-sm leading-6 whitespace-pre-line">{report.details}</p>
+      {report.source === 'chat' && <ChatEvidence report={report} onChanged={onChanged} />}
 
       {open ? (
         <div className="mt-4">
