@@ -1,12 +1,20 @@
+// State and data loading for the pages.
+// useTaskFilterOptions : dropdown choices
+// useTaskBrowser       : job list, filters, pages   (the main one)
+// useTaskDetail        : one job
+// useJobBrowser and useJobDetail are NOT used by the Find Work pages.
+
 import { useCallback, useEffect, useState } from 'react'
 import { getJob, getTask, getTaskFilterOptions, listJobs, listTasks } from './api'
 import { filterJobs, initialJobFilters, initialTaskFilters, toTaskQuery } from './service'
 import type { JobListResponse, JobRead, TaskDetail, TaskFilterOptions, TaskListResponse } from './types'
 
+// Jobs per page. The backend allows at most 50.
 const pageSize = 20
 const emptyTasks: TaskListResponse = { items: [], total: 0, limit: pageSize, offset: 0 }
 const emptyTaskFilterOptions: TaskFilterOptions = { categories: [], divisions: [] }
 
+// Loads the dropdown choices once, and again if retry() is called.
 export function useTaskFilterOptions() {
   const [options, setOptions] = useState(emptyTaskFilterOptions)
   const [loading, setLoading] = useState(true)
@@ -41,15 +49,21 @@ export function useTaskFilterOptions() {
   return { ...options, loading, error, retry }
 }
 
+// Everything BrowseJobsPage needs.
 export function useTaskBrowser() {
+  // filters = what is in the form now; appliedFilters = what was actually searched.
   const [filters, setFilters] = useState(initialTaskFilters)
   const [appliedFilters, setAppliedFilters] = useState(initialTaskFilters)
+  // offset = how many jobs to skip (0 = page 1).
   const [offset, setOffset] = useState(0)
   const [tasks, setTasks] = useState(emptyTasks)
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
+  // Changing this number forces a new fetch with the same filters.
   const [refreshKey, setRefreshKey] = useState(0)
 
+  // Fetches the jobs on first load and whenever the list at the bottom of this effect changes.
+  // "active" is set to false on cleanup, so a late, outdated reply is ignored.
   useEffect(() => {
     let active = true
     listTasks(toTaskQuery(appliedFilters, offset, pageSize))
@@ -71,6 +85,7 @@ export function useTaskBrowser() {
     }
   }, [appliedFilters, offset, refreshKey])
 
+  // "Apply filters" button: go back to page 1 and search with the form values.
   const applyFilters = useCallback(() => {
     setLoading(true)
     setError('')
@@ -78,18 +93,21 @@ export function useTaskBrowser() {
     setAppliedFilters({ ...filters })
   }, [filters])
 
+  // Previous and Next buttons.
   const setPageOffset = useCallback((nextOffset: number) => {
     setLoading(true)
     setError('')
     setOffset(nextOffset)
   }, [])
 
+  // "Refresh results" button.
   const refresh = useCallback(() => {
     setLoading(true)
     setError('')
     setRefreshKey((current) => current + 1)
   }, [])
 
+  // Whatever is returned here is what the page can use.
   return {
     filters,
     setFilters,
@@ -104,6 +122,7 @@ export function useTaskBrowser() {
   }
 }
 
+// Loads one job; runs again if jobId changes.
 export function useTaskDetail(jobId: string) {
   const [task, setTask] = useState<TaskDetail | null>(null)
   const [loading, setLoading] = useState(true)
@@ -139,6 +158,7 @@ export function useTaskDetail(jobId: string) {
   return { task, loading, error, refresh }
 }
 
+// ---- NOT USED by the Find Work pages from here to the end. ----
 const emptyJobs: JobListResponse = []
 
 export function useJobBrowser() {

@@ -1,4 +1,8 @@
-"""What a public profile page shows. Only public facts: no email, phone or NID."""
+"""What a public profile page shows. Only public facts: no email, phone or NID.
+
+PublicProfile (at the bottom) is the whole page; the classes above it are its parts.
+The frontend copy of these shapes is frontend/src/features/public-profile/types.ts.
+"""
 
 from datetime import datetime
 from typing import Literal
@@ -6,6 +10,7 @@ from uuid import UUID
 
 from pydantic import BaseModel
 
+# Literal: only these two values are accepted; anything else in ?role= gives 422.
 Role = Literal["worker", "client"]
 
 
@@ -22,6 +27,8 @@ class RatingSummary(BaseModel):
 
 
 class Stat(BaseModel):
+    """One number box on the profile, e.g. label "On-time delivery", value "92%"."""
+
     label: str
     value: str
 
@@ -35,6 +42,8 @@ class PortfolioItem(BaseModel):
 
 
 class CompletedTask(BaseModel):
+    """A finished task (payment released) shown in the work history."""
+
     job_id: UUID
     title: str
     category: str | None
@@ -43,6 +52,8 @@ class CompletedTask(BaseModel):
 
 
 class PublicReview(BaseModel):
+    """One visible review on the profile."""
+
     id: UUID
     rating: int
     comment: str | None
@@ -53,6 +64,8 @@ class PublicReview(BaseModel):
 
 
 class ReviewPage(BaseModel):
+    """A page of reviews; total tells the frontend whether "Show all" is needed."""
+
     items: list[PublicReview]
     total: int
     limit: int
@@ -60,6 +73,8 @@ class ReviewPage(BaseModel):
 
 
 class PublicProfile(BaseModel):
+    """Everything the profile page needs, returned by GET /public-profiles/{user_id}."""
+
     user_id: UUID
     full_name: str
     role: Role  # which side of the account this page shows
@@ -75,4 +90,4 @@ class PublicProfile(BaseModel):
     completed_tasks: list[CompletedTask]
     completed_total: int
     reviews: ReviewPage
-    is_me: bool
+    is_me: bool  # the viewer is looking at their own profile

@@ -28,6 +28,8 @@ MAX_AGE = timedelta(hours=24)
 
 def build_email(type_code: str, job_title: str | None, full_name: str | None) -> tuple[str, str, str]:
     """Return (subject, text, html) for one notification email."""
+    # Same title and message as the bell, via render(). Every inserted value goes through
+    # html.escape, so a task title cannot inject HTML into the email.
     title, message = render(type_code, job_title)
     link = f"{settings.FRONTEND_URL}/notifications"
     greeting = f"Hi {full_name}," if full_name else "Hi,"
@@ -70,6 +72,7 @@ def send_pending(session_factory=SessionLocal) -> int:
             .all()
         )
 
+        # Decide what happens to each delivery: sent, skipped (never retried) or failed/pending (retry).
         for row in rows:
             status, error = "sent", None
             if row["channel"] != "email":
@@ -105,6 +108,7 @@ def send_pending(session_factory=SessionLocal) -> int:
 
 
 async def worker_loop() -> None:
+    """Runs forever in the background, started when the server starts (main.py)."""
     while True:
         try:
             # Keep going while full batches come back, then wait.

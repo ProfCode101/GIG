@@ -1,3 +1,6 @@
+// One job's details and the apply form.
+// JobDetailPage (bottom) reads jobId from the URL; JobDetailContent loads and displays it.
+
 import { Link, useParams } from 'react-router'
 import { OfferForm } from '../../offers'
 import { useTaskDetail } from '../hooks'
@@ -5,11 +8,14 @@ import { useTaskDetail } from '../hooks'
 const buttonClass =
   'inline-flex min-h-10 items-center justify-center rounded-xl border border-[#d7e2de] bg-white px-4 text-sm font-semibold hover:bg-[#e6f6f1]'
 
+// Shows, in order of priority: loading, error, the job, or "Job unavailable".
 function JobDetailContent({ jobId }: { jobId: string }) {
   const { task, loading, error } = useTaskDetail(jobId)
+  // Choose the error heading and button from the error message text.
   const isSignIn = error.includes('Please sign in') || error.includes('Please log in')
   const needsWorkerAccount = error.includes('Only workers')
   const needsVerification = error.includes('identity must be verified')
+  // Date -> readable text.
   const submittedDate = (value: string) => {
     const date = new Date(value)
     return Number.isNaN(date.valueOf())
@@ -41,6 +47,7 @@ function JobDetailContent({ jobId }: { jobId: string }) {
         </div>
       ) : task ? (
         <div className="mt-5 grid items-start gap-6 lg:grid-cols-[minmax(0,1.65fr)_minmax(19rem,0.85fr)]">
+          {/* Left side: the job itself */}
           <article className="min-w-0">
             <p className="text-xs font-semibold uppercase tracking-wide text-[#526d65]">
               Job details &amp; apply <span className="px-1 text-[#a1b4ad]">/</span> {task.category_name}
@@ -52,6 +59,7 @@ function JobDetailContent({ jobId }: { jobId: string }) {
               Posted {submittedDate(task.posted_at)} <span className="px-1">·</span>{task.is_remote ? 'Remote' : 'On-site'}
             </p>
 
+            {/* Budget and deadline box */}
             <div className="mt-5 flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-[#d7e2de] bg-white p-5">
               <div>
                 <p className="text-xs font-semibold uppercase tracking-wide text-[#526d65]">Fixed job budget</p>
@@ -63,6 +71,7 @@ function JobDetailContent({ jobId }: { jobId: string }) {
               </span>
             </div>
 
+            {/* Description, duration, location and skills */}
             <section className="mt-6 rounded-2xl border border-[#d7e2de] bg-white p-5 sm:p-6">
               <h2 className="text-lg font-semibold text-[#063830]">About this job</h2>
               <p className="mt-3 whitespace-pre-wrap text-sm leading-relaxed text-[#435f57]">{task.description}</p>
@@ -95,6 +104,7 @@ function JobDetailContent({ jobId }: { jobId: string }) {
             </section>
           </article>
 
+          {/* Right side: already applied -> show status, otherwise the apply form (features/offers) */}
           <aside className="lg:sticky lg:top-6">
             {task.my_application ? (
               <div role="status" className="rounded-2xl border border-[#d7e2de] bg-white p-5 shadow-sm sm:p-6">
@@ -121,6 +131,7 @@ function JobDetailContent({ jobId }: { jobId: string }) {
   )
 }
 
+// useParams reads :jobId from the route /tasks/:jobId.
 export function JobDetailPage() {
   const { jobId } = useParams()
   if (!jobId) {

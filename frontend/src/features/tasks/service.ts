@@ -1,5 +1,10 @@
+// Plain helper functions: no React and no requests.
+// For Find Work, the important ones are initialTaskFilters and toTaskQuery.
+
 import type { JobFilters, JobRead, TaskFilters, TaskQuery } from './types'
 
+// Starting values of the form, also used by "Clear filters".
+// Change a default here (for example sort: 'budget_high').
 export const initialTaskFilters: TaskFilters = {
   q: '',
   categoryId: '',
@@ -12,6 +17,7 @@ export const initialTaskFilters: TaskFilters = {
   sort: 'newest',
 }
 
+// NOT USED by the Find Work pages.
 export const initialJobFilters: JobFilters = {
   q: '',
   categoryId: '',
@@ -25,18 +31,21 @@ export const initialJobFilters: JobFilters = {
 
 
 
+// Text to whole number (0 or more). Empty or invalid gives undefined, so it is not sent.
 function optionalNumber(value: string): number | undefined {
   if (!value) return undefined
   const parsed = Number(value)
   return Number.isInteger(parsed) && parsed >= 0 ? parsed : undefined
 }
 
+// Same, but must be above 0. Used for ids.
 function optionalPositiveNumber(value: string): number | undefined {
   if (!value) return undefined
   const parsed = Number(value)
   return Number.isInteger(parsed) && parsed > 0 ? parsed : undefined
 }
 
+// NOT USED by the Find Work pages: from here to filterJobs. Real filtering is done by the backend.
 function matchesNumberFilter(value: string, candidate: number | null): boolean {
   if (!value) return true
   const parsed = Number(value)
@@ -91,6 +100,8 @@ export function filterJobs(jobs: JobRead[], filters: JobFilters): JobRead[] {
   })
 }
 
+// IMPORTANT: converts form values into backend parameters.
+// A new filter needs a line here, or it is never sent.
 export function toTaskQuery(filters: TaskFilters, offset: number, limit: number): TaskQuery {
   return {
     q: filters.q.trim() || undefined,

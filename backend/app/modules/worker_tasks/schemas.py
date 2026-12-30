@@ -46,6 +46,8 @@ class TaskSummary(BaseModel):
 
 
 class TaskListOut(BaseModel):
+    """GET /worker/tasks: one page of results; total is the count of all matches (for paging)."""
+
     items: list[TaskSummary]
     total: int
     limit: int

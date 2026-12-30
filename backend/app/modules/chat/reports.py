@@ -25,6 +25,8 @@ ReportReason = Literal["harassment", "scam", "fake_profile", "inappropriate_cont
 
 
 class ChatReportCreate(BaseModel):
+    """The report form's body. Field() limits give 422 for too short or too long details."""
+
     reason: ReportReason
     details: str = Field(min_length=10, max_length=2000)
     message_id: UUID | None = None  # one of the other person's messages, or none for the whole chat
@@ -37,6 +39,8 @@ class ChatReportCreated(BaseModel):
 
 
 class HideRequest(BaseModel):
+    """The admin's reason for hiding a message."""
+
     reason: str = Field(min_length=3, max_length=500)
 
 
@@ -46,8 +50,10 @@ class HideRequest(BaseModel):
 def report_chat(db: Session, user_id: UUID, job_id: UUID, data: ChatReportCreate) -> dict:
     """Report the other person in this job's conversation to the admins."""
     _job, room, _user = member(db, job_id, user_id)  # 404 unless I am the client or the hired worker
+    # The person being reported is always the other member of the chat.
     other = room.worker_user_id if user_id == room.client_user_id else room.client_user_id
 
+    # If a message is named, it must be in this chat and written by the other person.
     if data.message_id is not None:
         message = db.get(Message, data.message_id)
         if message is None or message.conversation_id != room.id:
@@ -64,6 +70,7 @@ def report_chat(db: Session, user_id: UUID, job_id: UUID, data: ChatReportCreate
             {"me": user_id, "other": other, "job": job_id, "reason": data.reason,
              "details": data.details.strip(), "message": data.message_id},
         ).mappings().one()
+        # Confirm to the reporter with a notification; saved in the same transaction as the report.
         notify(db, user_id, "report_received", job_id=job_id, entity_type="user_report", entity_id=row["id"],
                dedupe=f"user_report:{row['id']}")
         db.commit()
@@ -82,6 +89,7 @@ def report_chat(db: Session, user_id: UUID, job_id: UUID, data: ChatReportCreate
 
 
 def _chat_report(db: Session, report_id: UUID):
+    """Load a report that has a task (and so a conversation), or raise 404."""
     row = db.execute(
         text("""select r.id, r.job_id, r.message_id, r.reporter_user_id, r.reported_user_id, r.status
                 from gig.user_reports r where r.id = :id"""),
@@ -142,6 +150,7 @@ def transcript(db: Session, report_id: UUID) -> dict:
 def hide_message(db: Session, admin_id: UUID, report_id: UUID, message_id: UUID, reason: str) -> dict:
     """Hide one message of the reported conversation from both people. The text is kept as evidence."""
     report = _chat_report(db, report_id)
+    # Conflict of interest: an admin who is part of the dispute may not moderate it.
     if admin_id in (report["reporter_user_id"], report["reported_user_id"]):
         raise HTTPException(status.HTTP_403_FORBIDDEN, "You can't moderate a conversation you are part of")
     message = db.get(Message, message_id)
@@ -150,6 +159,7 @@ def hide_message(db: Session, admin_id: UUID, report_id: UUID, message_id: UUID,
     if message.kind != "text":
         raise HTTPException(status.HTTP_400_BAD_REQUEST, "Only text messages can be hidden")
 
+    # Hiding twice does nothing. Each hide is written to the audit log with the report and reason.
     if db.scalar(select(MessageHide.message_id).where(MessageHide.message_id == message_id)) is None:
         db.execute(text("select set_config('app.user_id', :uid, true), set_config('app.actor_role', 'admin', true)"),
                    {"uid": str(admin_id)})

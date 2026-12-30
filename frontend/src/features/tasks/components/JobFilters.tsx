@@ -1,3 +1,6 @@
+// The search and filter form. It holds no state of its own:
+// it shows "filters", reports edits with onChange, and reports "Apply" with onSubmit.
+
 import type { FormEvent } from 'react'
 import { initialTaskFilters } from '../service'
 import type { TaskCategory, TaskFilters as TaskFiltersValue } from '../types'
@@ -13,6 +16,7 @@ type JobFiltersProps = {
   disabled?: boolean
 }
 
+// Tailwind styling shared by all inputs and dropdowns.
 const fieldClass =
   'mt-2 h-11 w-full rounded-xl border border-[#d7e2de] bg-white px-3 text-sm focus-visible:border-[#239f76] focus-visible:outline-1 focus-visible:outline-[#239f76] disabled:opacity-60'
 
@@ -25,10 +29,12 @@ export function JobFilters({
   onSubmit,
   disabled = false,
 }: JobFiltersProps) {
+  // Copy the filters and replace one value.
   function change<K extends keyof TaskFiltersValue>(key: K, value: TaskFiltersValue[K]) {
     onChange({ ...filters, [key]: value })
   }
 
+  // Location dropdowns depend on each other: division -> district -> area.
   const selectedDivision = divisions.find((division) => String(division.id) === filters.divisionId)
   const districts = selectedDivision ? selectedDivision.districts : divisions.flatMap((division) => division.districts)
   const selectedDistrict = districts.find((district) => String(district.id) === filters.districtId)
@@ -37,7 +43,9 @@ export function JobFilters({
 
   return (
     <form onSubmit={onSubmit} className="rounded-2xl border border-[#d7e2de] bg-white p-5 sm:p-6">
+      {/* Grid of fields: 1 column on phones, 2 on tablets, 4 on large screens. */}
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+        {/* Search box */}
         <label className="text-sm font-semibold sm:col-span-2">
           Search jobs
           <input
@@ -49,6 +57,7 @@ export function JobFilters({
             onChange={(event) => change('q', event.target.value)}
           />
         </label>
+        {/* Work type (remote / on-site) */}
         <label className="text-sm font-semibold">
           Work type
           <select className={fieldClass} value={filters.remote} onChange={(event) => change('remote', event.target.value as TaskFiltersValue['remote'])}>
@@ -57,6 +66,7 @@ export function JobFilters({
             <option value="onsite">On-site</option>
           </select>
         </label>
+        {/* Sort order (values must exist in TaskSort and in the backend SORTS) */}
         <label className="text-sm font-semibold">
           Sort by
           <select className={fieldClass} value={filters.sort} onChange={(event) => change('sort', event.target.value as TaskFiltersValue['sort'])}>
@@ -67,6 +77,7 @@ export function JobFilters({
             <option value="deadline">Closing soon</option>
           </select>
         </label>
+        {/* Budget range, in taka */}
         <label className="text-sm font-semibold">
           Minimum budget (৳)
           <input type="number" min={0} step={1} className={fieldClass} value={filters.minBudget} onChange={(event) => change('minBudget', event.target.value)} />
@@ -75,6 +86,7 @@ export function JobFilters({
           Maximum budget (৳)
           <input type="number" min={0} step={1} className={fieldClass} value={filters.maxBudget} onChange={(event) => change('maxBudget', event.target.value)} />
         </label>
+        {/* Category dropdown */}
         <label className="text-sm font-semibold">
           Category
           <select className={fieldClass} value={filters.categoryId} onChange={(event) => change('categoryId', event.target.value)} disabled={optionsDisabled}>
@@ -86,6 +98,7 @@ export function JobFilters({
             ))}
           </select>
         </label>
+        {/* Division: changing it clears district and area */}
         <label className="text-sm font-semibold">
           Division
           <select
@@ -98,6 +111,7 @@ export function JobFilters({
             {divisions.map((division) => <option key={division.id} value={division.id}>{division.name}</option>)}
           </select>
         </label>
+        {/* District: changing it clears area */}
         <label className="text-sm font-semibold">
           District
           <select
@@ -110,6 +124,7 @@ export function JobFilters({
             {districts.map((district) => <option key={district.id} value={district.id}>{district.name}</option>)}
           </select>
         </label>
+        {/* Area: disabled until a district is chosen */}
         <label className="text-sm font-semibold">
           Area
           <select
@@ -123,6 +138,7 @@ export function JobFilters({
           </select>
         </label>
       </div>
+      {/* Buttons. "Clear filters" only resets the form; "Apply filters" runs the search. */}
       <div className="mt-5 flex flex-wrap items-center gap-3">
         <button type="submit" disabled={disabled} className="inline-flex min-h-11 items-center justify-center rounded-xl bg-[#2bad80] px-5 text-sm font-semibold text-[#032f26] hover:bg-[#239f76] disabled:cursor-not-allowed disabled:opacity-60">
           Apply filters

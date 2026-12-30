@@ -18,6 +18,10 @@ from app.modules.worker_tasks.schemas import ApplyRequest
 from app.modules.users.models import User
 from app.modules.verification.access import is_demo_verified
 
+# The sort options of the Find Work page: the value sent by the frontend -> the SQL "order by".
+# A dictionary, because a sort order cannot be passed as a bound parameter; the user only picks a
+# key, never writes SQL. To add a sort: a line here, in TaskSort (frontend types.ts) and in the
+# Literal of browse_tasks (api.py).
 SORTS = {
     "newest": "created_at desc",
     "oldest": "created_at asc",
@@ -27,6 +31,7 @@ SORTS = {
 }
 
 
+# Database error codes -> (HTTP status, message), used by _raise_for_db_error below.
 DB_RULES = {
     "GIG_NOT_AUTHENTICATED": (401, "Please log in first"),
     "GIG_ACCOUNT_NOT_ACTIVE": (403, "Your account is not active"),
@@ -72,11 +77,13 @@ def _raise_for_db_error(exc: DBAPIError) -> None:
 
 
 def _short(description: str, limit: int = 200) -> str:
+    """Cut a long description to about 200 characters for the job cards."""
     description = description.strip()
     return description if len(description) <= limit else description[:limit].rstrip() + "..."
 
 
 def _task_summary(row) -> dict:
+    """Turn one v_job_browse row into a TaskSummary (schemas.py), the shape of one job card."""
     return {
         "id": row["id"],
         "title": row["title"],
@@ -90,7 +97,7 @@ def _task_summary(row) -> dict:
         "category_name": row["category_en"],
         "district_name": row["district_en"],
         "area_name": row["area_en"],
-        "applications": row["proposals_bucket"],
+        "applications": row["proposals_bucket"],  # a range like "5_to_10", not the exact number
         "posted_at": row["created_at"],
     }
 
@@ -114,15 +121,24 @@ def browse_tasks(
     limit: int,
     offset: int,
 ) -> dict:
+    """Search, filter, sort and page through the tasks a worker can apply to.
+
+    A filter that is None is ignored. Filters that are given must all match.
+    Returns one page of tasks in "items" and the number of all matches in "total".
+    """
+    # Tell the database who is asking; its security rules read this.
     _act_as(db, user_id)
 
-   
-    where = ["true"]
+    # Step 1: build the WHERE clause one condition at a time.
+    # "where" holds fixed SQL text; user input goes only into "params" as bound values (:name),
+    # so it is never run as SQL (no SQL injection).
+    where = ["true"]  # keeps the clause valid when no filter is used
     params: dict = {}
     if q:
+        # % and _ are wildcards in ILIKE. Escape them so they are searched as normal characters.
         escaped = q.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
         where.append("(title ilike :q escape '\\' or description ilike :q escape '\\')")
-        params["q"] = f"%{escaped}%"
+        params["q"] = f"%{escaped}%"  # match the text anywhere, ignoring upper/lower case
     if category_id is not None:
         where.append("category_id = :category_id")
         params["category_id"] = category_id
@@ -138,15 +154,21 @@ def browse_tasks(
     if remote is not None:
         where.append("is_remote = :remote")
         params["remote"] = remote
+    # The user types taka but the database stores poisha (1 taka = 100 poisha).
     if min_budget_taka is not None:
         where.append("budget_poisha >= :min_budget")
         params["min_budget"] = min_budget_taka * 100
     if max_budget_taka is not None:
         where.append("budget_poisha <= :max_budget")
         params["max_budget"] = max_budget_taka * 100
-    where_sql = " and ".join(where)
+    where_sql = " and ".join(where)  # a task must match every condition
 
+    # Step 2: count all matches (ignoring the page), so the frontend knows how many pages exist.
+    # v_job_browse is a view that only contains tasks open for applications: funded, not deleted,
+    # deadline not passed, and not rejected by moderation.
     total = db.execute(text(f"select count(*) from gig.v_job_browse where {where_sql}"), params).scalar_one()
+    # Step 3: fetch one page.
+    # A sort order cannot be a bound value, so "sort" picks fixed SQL from the SORTS dictionary.
     rows = (
         db.execute(
             text(
@@ -158,15 +180,18 @@ def browse_tasks(
                     order by {SORTS[sort]}
                     limit :limit offset :offset"""
             ),
+            # The filter values plus the page: skip "offset" rows, return at most "limit".
             {**params, "limit": limit, "offset": offset},
         )
         .mappings()
         .all()
     )
+    # Step 4: turn each row into the shape the API returns (poisha to taka, short description).
     return {"items": [_task_summary(r) for r in rows], "total": total, "limit": limit, "offset": offset}
 
 
 def task_detail(db: Session, user_id: UUID, job_id: UUID) -> dict:
+    """One open task with its skills and my application, if any. 404 if it is not open (any more)."""
     _act_as(db, user_id)
     row = (
         db.execute(
