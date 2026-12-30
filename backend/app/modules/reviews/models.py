@@ -101,6 +101,8 @@ class Review(Base):
     hidden_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     hidden_by: Mapped[UUID | None] = mapped_column(Uuid, ForeignKey("users.id"))
     hidden_reason: Mapped[str | None] = mapped_column(Text)
+    reply: Mapped[str | None] = mapped_column(Text)
+    replied_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=text("now()"))
 
     # Assigning a Job fills job_id, client_user_id and worker_user_id (= the job's hired worker).

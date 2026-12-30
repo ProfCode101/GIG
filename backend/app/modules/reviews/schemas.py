@@ -124,3 +124,17 @@ class PendingReviewOut(BaseModel):
 
 class PendingReviewListOut(BaseModel):
     items: list[PendingReviewOut]
+
+ReplyText = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=500)]
+
+class ReplyCreate(BaseModel):
+    """The PATCH /reviews/{id}/reply body."""
+
+    model_config = ConfigDict(extra="forbid")
+    reply: ReplyText  # empty or over 500 characters gives 422 
+
+
+class ReplyOut(BaseModel):
+    id: UUID
+    reply: str
+    replied_at: datetime

@@ -231,7 +231,8 @@ def list_reviews(db: Session, user_id: UUID, role: str, *, limit: int, offset: i
     # (array_agg). Visible means: revealed (double-blind is over) and not hidden by staff.
     rows = db.execute(
         text(
-            f"""select r.id, r.rating, r.comment, r.visible_at, j.title as job_title, ru.full_name as reviewer,
+            f"""select r.id, r.rating, r.comment, r.visible_at, r.reply, r.replied_at,
+                       j.title as job_title, ru.full_name as reviewer,
                        coalesce((select array_agg(t.label_en order by t.sort_order)
                                  from gig.review_tag_links l
                                  join gig.review_tags t on t.code = l.tag_code and t.for_role = l.reviewee_role
@@ -254,6 +255,8 @@ def list_reviews(db: Session, user_id: UUID, role: str, *, limit: int, offset: i
             "reviewer_name": _short_name(r["reviewer"]),  # privacy: "Rahim U.", not the full name
             "job_title": r["job_title"],
             "posted_at": r["visible_at"],
+            "reply": r["reply"],  # the reviewed person's answer (Task 2), or None
+            "replied_at": r["replied_at"],
         }
         for r in rows
     ]

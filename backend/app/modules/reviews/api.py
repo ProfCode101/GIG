@@ -29,6 +29,8 @@ from app.modules.reviews.schemas import (
     ReviewTagListOut,
     Role,
     UserReviewsOut,
+    ReplyCreate,
+    ReplyOut
 )
 
 router = APIRouter(prefix="/reviews", tags=["Reviews"])
@@ -77,3 +79,8 @@ def write_review(data: ReviewCreate, user: CurrentUser, db: Database):
     # 201 Created on success. The body is checked against ReviewCreate first (rating 1-5,
     # comment up to 1000 characters, up to 6 tags, no unknown fields).
     return service.submit_review(db, user.id, data)
+
+@router.patch("/{review_id}/reply", response_model=ReplyOut)
+def reply_to_review(review_id: UUID, data: ReplyCreate, user: CurrentUser, db: Database):
+    """Reply once to a public review about me."""
+    return service.reply_to_review(db, user.id, review_id, data.reply)

@@ -61,6 +61,8 @@ class PublicReview(BaseModel):
     reviewer_name: str  # "Rahim U.", never the full name
     job_title: str
     posted_at: datetime
+    reply: str | None  # the reviewed person's one reply, shown under the review
+    replied_at: datetime | None
 
 
 class ReviewPage(BaseModel):

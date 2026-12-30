@@ -219,7 +219,8 @@ function Reviews({ profile }: { profile: PublicProfile }) {
         </p>
       ) : (
         <div className="mt-4 space-y-4">
-          {reviews.map((review) => <ReviewCard key={review.id} review={review} />)}
+          {/* canReply: the reply box shows only on my own profile (every review here is about me) */}
+          {reviews.map((review) => <ReviewCard key={review.id} review={review} canReply={profile.is_me} />)}
         </div>
       )}
       {error && <p role="alert" className="mt-3 text-sm text-red-700">{error}</p>}

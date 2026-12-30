@@ -19,7 +19,13 @@ export type PublicReview = {
   reviewer_name: string
   job_title: string
   posted_at: string
+  /** The reviewed person's reply (once), or null. */
+  reply: string | null
+  replied_at: string | null
 }
+
+/** PATCH /reviews/{id}/reply reply (ReplyOut in the backend). */
+export type ReviewReply = { id: string; reply: string; replied_at: string }
 
 export type ReviewPage = { items: PublicReview[]; total: number; limit: number; offset: number }
 
