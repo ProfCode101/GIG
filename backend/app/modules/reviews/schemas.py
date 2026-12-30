@@ -1,4 +1,8 @@
-"""Request and response shapes for reviews."""
+"""Request and response shapes for reviews.
+
+ReviewCreate is the only request body; the rest are responses. Pydantic checks requests before
+service.py runs, so bad input gets 422 with a message saying which field is wrong.
+"""
 
 from datetime import datetime
 from typing import Annotated, Literal
@@ -7,6 +11,7 @@ from uuid import UUID
 from pydantic import BaseModel, ConfigDict, Field, StringConstraints, field_validator
 
 Role = Literal["worker", "client"]
+# Reusable field types: spaces at the ends are removed, then the length is checked.
 Comment = Annotated[str, StringConstraints(strip_whitespace=True, max_length=1000)]
 TagCode = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=30)]
 
@@ -14,7 +19,7 @@ TagCode = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, 
 class ReviewCreate(BaseModel):
     """What a client or worker sends to review the other person after a task."""
 
-    model_config = ConfigDict(extra="forbid")
+    model_config = ConfigDict(extra="forbid")  # unknown fields (e.g. "reviewer_id") give 422
 
     job_id: UUID
     rating: int = Field(ge=1, le=5)
@@ -24,6 +29,7 @@ class ReviewCreate(BaseModel):
     @field_validator("comment")
     @classmethod
     def empty_comment_means_none(cls, value: str | None) -> str | None:
+        # A comment of only spaces becomes "" after stripping; store it as no comment.
         return value or None
 
     @field_validator("tags")
@@ -34,6 +40,8 @@ class ReviewCreate(BaseModel):
 
 
 class ReviewTagOut(BaseModel):
+    """One tag the reviewer can tick. is_positive decides its colour in the form."""
+
     code: str
     label: str
     is_positive: bool
@@ -68,12 +76,16 @@ class PublicReviewOut(BaseModel):
 
 
 class RatingSummary(BaseModel):
+    """Read from the profile table, where a database trigger keeps the numbers up to date."""
+
     rating_count: int
     rating_avg: float | None
     distribution: dict[int, int]  # stars (1 to 5) -> how many reviews
 
 
 class UserReviewsOut(BaseModel):
+    """GET /reviews/users/{user_id}: someone's rating summary and a page of their reviews."""
+
     user_id: UUID
     role: Role
     summary: RatingSummary
@@ -101,6 +113,8 @@ class JobReviewState(BaseModel):
 
 
 class PendingReviewOut(BaseModel):
+    """A finished task that I still have to review (the "Pending reviews" list)."""
+
     job_id: UUID
     job_title: str
     my_role: Role

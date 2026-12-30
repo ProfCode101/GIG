@@ -16,6 +16,8 @@ from sqlalchemy.orm import Session
 
 from app.modules.reviews.schemas import ReviewCreate
 
+# The database raises errors containing a code like GIG_NOT_A_PARTY when a rule is broken.
+# This table turns each code into an HTTP status and a message a person can understand.
 DB_RULES = {
     "GIG_NOT_A_PARTY": (403, "Only the client or the hired worker of this task can review it"),
     "GIG_REVIEW_NOT_ALLOWED": (409, "You can review a task only after its payment has been released"),
@@ -55,12 +57,14 @@ def _act_as(db: Session, user_id: UUID) -> None:
 
 def _raise_for_db_error(exc: DBAPIError) -> None:
     """Turn a database rule error into a clear HTTP error. Unknown errors are re-raised."""
+    # 1) Our own rule codes (GIG_...), found in the error text with a regular expression.
     original = getattr(exc, "orig", None)
     match = re.search(r"GIG_[A-Z_]+", str(original))
     if match and match.group(0) in DB_RULES:
         code, message = DB_RULES[match.group(0)]
         raise HTTPException(code, message) from exc
 
+    # 2) Standard PostgreSQL error codes (sqlstate) for constraint violations.
     sqlstate = getattr(original, "sqlstate", None)
     if sqlstate == "23505":  # unique violation: one review per person per task
         raise HTTPException(status.HTTP_409_CONFLICT, "You have already reviewed this task") from exc
@@ -70,6 +74,7 @@ def _raise_for_db_error(exc: DBAPIError) -> None:
 
 
 def _my_review_out(row) -> dict:
+    """A review I wrote, as ReviewOut. is_visible False means it is still double-blind."""
     return {
         "id": row["id"],
         "job_id": row["job_id"],
@@ -83,6 +88,7 @@ def _my_review_out(row) -> dict:
 
 
 def _public_review_out(row, reviewer_name: str) -> dict:
+    """A revealed review as anyone sees it (PublicReviewOut)."""
     return {
         "id": row["id"],
         "reviewer_name": reviewer_name,
@@ -117,6 +123,7 @@ def list_tags(db: Session, user_id: UUID, role: str) -> dict:
 
 
 def get_my_review(db: Session, user_id: UUID, review_id: UUID) -> dict:
+    """One review I wrote. WRITTEN_BY_ME_SQL makes sure nobody can read someone else's hidden review."""
     _act_as(db, user_id)
     row = (
         db.execute(
@@ -136,7 +143,13 @@ def get_my_review(db: Session, user_id: UUID, review_id: UUID) -> dict:
 
 
 def submit_review(db: Session, user_id: UUID, data: ReviewCreate) -> dict:
-    _act_as(db, user_id)
+    """Save my review through the database function gig.submit_review().
+
+    The function checks everything (I am the client or hired worker, payment released, window open,
+    not reviewed yet), saves the review and tags, reveals both reviews if the other side already
+    reviewed, updates the rating, and notifies the other person.
+    """
+    _act_as(db, user_id)  # the function reads who I am from here; the client cannot fake it
     try:
         review_id = db.execute(
             text(
@@ -147,9 +160,10 @@ def submit_review(db: Session, user_id: UUID, data: ReviewCreate) -> dict:
         ).scalar_one()
         db.commit()
     except DBAPIError as exc:
-        db.rollback()
+        db.rollback()  # nothing from the failed attempt is kept
         _raise_for_db_error(exc)
 
+    # Return the saved review in the same shape as GET, with its tags.
     return get_my_review(db, user_id, review_id)
 
 
@@ -157,6 +171,12 @@ def submit_review(db: Session, user_id: UUID, data: ReviewCreate) -> dict:
 
 
 def get_job_review_state(db: Session, user_id: UUID, job_id: UUID) -> dict:
+    """Everything the review page of one task needs (JobReviewState).
+
+    Step 1: load the task, but only if I am its client or hired worker (else 404).
+    Step 2: load my review and, only if it has been revealed, theirs.
+    Step 3: work out whether I can review now, and if not, why.
+    """
     _act_as(db, user_id)
     job = (
         db.execute(
@@ -201,6 +221,7 @@ def get_job_review_state(db: Session, user_id: UUID, job_id: UUID) -> dict:
     )
     mine = next((r for r in rows if r["reviewer_role"] == my_role), None)
     theirs = next((r for r in rows if r["reviewer_role"] != my_role), None)
+    # Even while their review is hidden, I may know THAT they reviewed (not what they wrote).
     they_reviewed = theirs is not None or bool(
         db.execute(
             text("select 1 from gig.reviews where job_id = :job and reviewer_role <> :role"),
@@ -208,6 +229,7 @@ def get_job_review_state(db: Session, user_id: UUID, job_id: UUID) -> dict:
         ).first()
     )
 
+    # The first rule that blocks me becomes the message on the page; None means I can review.
     reason = None
     if job["status"] != "payment_released":
         reason = "Reviews open once the payment has been released"
@@ -277,6 +299,8 @@ def list_pending_reviews(db: Session, user_id: UUID, *, limit: int = 50) -> dict
 
 def list_user_reviews(db: Session, viewer_id: UUID, user_id: UUID, role: str, *, limit: int, offset: int) -> dict:
     """The revealed reviews a person received in the given role, with their rating summary."""
+    # The summary is read from the profile table (kept up to date by a trigger); the reviews come
+    # from the v_public_reviews view, which already hides unrevealed and staff-hidden reviews.
     _act_as(db, viewer_id)
     profile = (
         db.execute(

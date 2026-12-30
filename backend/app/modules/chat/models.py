@@ -1,4 +1,11 @@
-"""schema.sql §12: per-job conversations, append-only messages, moderation hides, read markers."""
+"""schema.sql §12: per-job conversations, append-only messages, moderation hides, read markers.
+
+    conversations       one per hired task: its client and its worker
+    messages            every message; never updated or deleted (append-only)
+    message_hides       an admin's decision to hide a message (the text stays, as evidence)
+    conversation_reads  how far each person has read
+    chat_tickets        one-time passes for opening the WebSocket (see service.ticket)
+"""
 
 from __future__ import annotations
 
@@ -62,6 +69,8 @@ class Conversation(Base):
 
 
 class Message(Base):
+    """One chat message: text from a person, a file, or a system event (no sender)."""
+
     __tablename__ = "messages"
     __table_args__ = (
         CheckConstraint("kind IN ('text','file','system')"),
@@ -86,6 +95,7 @@ class Message(Base):
     )
 
     id: Mapped[UUID] = mapped_column(Uuid, primary_key=True, server_default=text("gen_random_uuid()"))
+    # A number the database gives each message in order. The chat uses it to fetch "everything after N".
     seq: Mapped[int] = mapped_column(BigInteger, Identity(always=True), unique=True)
     conversation_id: Mapped[UUID] = mapped_column(Uuid)
     job_id: Mapped[UUID] = mapped_column(Uuid)
@@ -104,6 +114,8 @@ class Message(Base):
 
 
 class MessageHide(Base):
+    """A hidden message: the members then see "[Message hidden]"."""
+
     __tablename__ = "message_hides"
     __table_args__ = (CheckConstraint("char_length(btrim(reason)) > 0"),)
 
@@ -129,6 +141,8 @@ class ConversationRead(Base):
 
 
 class ChatTicket(Base):
+    """A one-time pass for the WebSocket. Only the hash is stored; it is deleted when used."""
+
     __tablename__ = 'chat_tickets'
     token_hash: Mapped[str] = mapped_column(String(64), primary_key=True)
     user_id: Mapped[UUID] = mapped_column(Uuid, ForeignKey('users.id'))

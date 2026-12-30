@@ -1,4 +1,12 @@
-"""schema.sql §15: two-way, double-blind reviews and their tags."""
+"""schema.sql §15: two-way, double-blind reviews and their tags.
+
+    review_tags       the tag list, e.g. "on_time" for workers (seeded, not edited by users)
+    reviews           one row per review; at most one per task per side (client, worker)
+    review_tag_links  which tags a review ticked
+
+Two-way: after a task, the client reviews the worker AND the worker reviews the client.
+Double-blind: visible_at stays null (hidden) until both have reviewed or the window ends.
+"""
 
 from __future__ import annotations
 
@@ -31,6 +39,8 @@ if TYPE_CHECKING:
 
 
 class ReviewTag(Base):
+    """A tag; the same code can exist for workers and for clients, so the key is (code, for_role)."""
+
     __tablename__ = "review_tags"
     __table_args__ = (CheckConstraint("for_role IN ('worker','client')"),)
 
@@ -44,12 +54,14 @@ class ReviewTag(Base):
 
 
 class Review(Base):
+    """One review. The constraints below are rules the database itself enforces."""
+
     __tablename__ = "reviews"
     __table_args__ = (
         CheckConstraint("reviewer_role IN ('client','worker')"),
         CheckConstraint("rating BETWEEN 1 AND 5"),
         CheckConstraint("char_length(comment) <= 1000"),
-        UniqueConstraint("job_id", "reviewer_role"),
+        UniqueConstraint("job_id", "reviewer_role"),  # each side reviews a task only once
         UniqueConstraint("id", "reviewee_role"),
         ForeignKeyConstraint(
             ["job_id", "client_user_id", "worker_user_id"],
@@ -76,14 +88,16 @@ class Review(Base):
     job_id: Mapped[UUID] = mapped_column(Uuid)
     client_user_id: Mapped[UUID] = mapped_column(Uuid)
     worker_user_id: Mapped[UUID] = mapped_column(Uuid)
-    reviewer_role: Mapped[str] = mapped_column(String(8))
+    reviewer_role: Mapped[str] = mapped_column(String(8))  # who wrote it: "client" or "worker"
+    # Computed by the database: the opposite of reviewer_role (who the review is about).
     reviewee_role: Mapped[str | None] = mapped_column(
         String(8),
         Computed("CASE reviewer_role WHEN 'client' THEN 'worker' ELSE 'client' END", persisted=True),
     )
     rating: Mapped[int] = mapped_column(SmallInteger)
     comment: Mapped[str | None] = mapped_column(Text)
-    visible_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    visible_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))  # null: still double-blind
+    # Staff can hide an abusive review; hidden_by and hidden_reason are then required.
     hidden_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     hidden_by: Mapped[UUID | None] = mapped_column(Uuid, ForeignKey("users.id"))
     hidden_reason: Mapped[str | None] = mapped_column(Text)
@@ -95,6 +109,8 @@ class Review(Base):
 
 
 class ReviewTagLink(Base):
+    """One ticked tag of one review. The foreign keys make sure a worker tag is used only on a worker."""
+
     __tablename__ = "review_tag_links"
     __table_args__ = (
         ForeignKeyConstraint(["review_id", "reviewee_role"], ["reviews.id", "reviews.reviewee_role"]),

@@ -18,6 +18,10 @@ from app.modules.worker_tasks.schemas import ApplyRequest
 from app.modules.users.models import User
 from app.modules.verification.access import is_demo_verified
 
+# The sort options of the Find Work page: the value sent by the frontend -> the SQL "order by".
+# A dictionary, because a sort order cannot be passed as a bound parameter; the user only picks a
+# key, never writes SQL. To add a sort: a line here, in TaskSort (frontend types.ts) and in the
+# Literal of browse_tasks (api.py).
 SORTS = {
     "newest": "created_at desc",
     "oldest": "created_at asc",
@@ -27,6 +31,7 @@ SORTS = {
 }
 
 
+# Database error codes -> (HTTP status, message), used by _raise_for_db_error below.
 DB_RULES = {
     "GIG_NOT_AUTHENTICATED": (401, "Please log in first"),
     "GIG_ACCOUNT_NOT_ACTIVE": (403, "Your account is not active"),
@@ -72,11 +77,13 @@ def _raise_for_db_error(exc: DBAPIError) -> None:
 
 
 def _short(description: str, limit: int = 200) -> str:
+    """Cut a long description to about 200 characters for the job cards."""
     description = description.strip()
     return description if len(description) <= limit else description[:limit].rstrip() + "..."
 
 
 def _task_summary(row) -> dict:
+    """Turn one v_job_browse row into a TaskSummary (schemas.py), the shape of one job card."""
     return {
         "id": row["id"],
         "title": row["title"],
@@ -90,7 +97,7 @@ def _task_summary(row) -> dict:
         "category_name": row["category_en"],
         "district_name": row["district_en"],
         "area_name": row["area_en"],
-        "applications": row["proposals_bucket"],
+        "applications": row["proposals_bucket"],  # a range like "5_to_10", not the exact number
         "posted_at": row["created_at"],
     }
 
@@ -184,6 +191,7 @@ def browse_tasks(
 
 
 def task_detail(db: Session, user_id: UUID, job_id: UUID) -> dict:
+    """One open task with its skills and my application, if any. 404 if it is not open (any more)."""
     _act_as(db, user_id)
     row = (
         db.execute(
