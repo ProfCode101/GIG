@@ -1,5 +1,6 @@
 import type { PublicProfile } from '../types'
 
+/** The number boxes (labels and values come ready-made from the backend). */
 export function StatsCard({ profile }: { profile: PublicProfile }) {
   return (
     <section aria-labelledby="stats-title" className="rounded-2xl border border-[#d7e2de] bg-white p-6">

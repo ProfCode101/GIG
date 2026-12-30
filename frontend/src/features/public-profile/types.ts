@@ -1,11 +1,16 @@
+// TypeScript copies of backend/app/modules/public_profiles/schemas.py.
+
+// One account can be both; the page shows one side at a time (?role=worker or ?role=client).
 export type ProfileRole = 'worker' | 'client'
 
+/** Average and star counts, e.g. stars["5"] = how many 5-star reviews. */
 export type RatingSummary = {
   average: number | null
   count: number
   stars: Record<'5' | '4' | '3' | '2' | '1', number>
 }
 
+/** One visible review. reviewer_name is shortened by the backend ("Rahim U."). */
 export type PublicReview = {
   id: string
   rating: number
@@ -18,6 +23,7 @@ export type PublicReview = {
 
 export type ReviewPage = { items: PublicReview[]; total: number; limit: number; offset: number }
 
+/** Everything the page needs, from one request: GET /public-profiles/{id}. */
 export type PublicProfile = {
   user_id: string
   full_name: string

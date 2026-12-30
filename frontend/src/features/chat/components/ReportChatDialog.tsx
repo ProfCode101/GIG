@@ -3,6 +3,10 @@ import type { FormEvent } from 'react'
 import { errorMessage } from '../../../shared/api/apiClient'
 import { reportChat, type ChatMessage, type ChatReportReason } from '../api'
 
+// The pop-up form for reporting the other person in a chat (one message or the whole conversation).
+// It sends POST /chat/jobs/{id}/report; the report then waits in the admins' queue.
+
+// The choices in the form. code must match ReportReason in the backend (chat/reports.py).
 const reasons: { code: ChatReportReason; label: string; help: string }[] = [
   { code: 'harassment', label: 'Harassment or abuse', help: 'Rude, threatening or abusive messages.' },
   { code: 'scam', label: 'Scam or payment outside GIG', help: 'Asked to pay or be paid outside escrow, or tried to cheat.' },
@@ -26,6 +30,7 @@ export function ReportChatDialog({ jobId, message, onClose, onReported }: Report
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
 
+  // Open the browser's built-in modal dialog when this component appears, close it when it goes.
   useEffect(() => {
     const dialog = ref.current
     dialog?.showModal()
@@ -34,6 +39,7 @@ export function ReportChatDialog({ jobId, message, onClose, onReported }: Report
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
+    // Check here first for instant feedback; the backend checks the same rules again.
     if (!reason) return setError('Choose what the problem is.')
     if (details.trim().length < 10) return setError('Please describe what happened in at least 10 characters.')
     setBusy(true)

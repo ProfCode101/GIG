@@ -4,7 +4,10 @@ import { Button } from '../../../shared/components/Button'
 import type { ReviewDraft, ReviewTag } from '../types'
 import { StarInput } from './StarRating'
 
-const MAX_COMMENT = 1000
+// The review form: stars, optional tags, optional comment. It only collects input;
+// the parent (ReviewPage) sends it to the server through useJobReview().submit.
+
+const MAX_COMMENT = 1000 // same limit as the backend (schemas.py Comment)
 
 type ReviewFormProps = {
   counterpartName: string
@@ -16,18 +19,21 @@ type ReviewFormProps = {
 }
 
 export function ReviewForm({ counterpartName, tags, submitting, onSubmit, onEdit }: ReviewFormProps) {
+  // The form's own state: what the user has chosen so far. 0 stars = not chosen yet.
   const [rating, setRating] = useState(0)
   const [comment, setComment] = useState('')
   const [chosen, setChosen] = useState<string[]>([])
   const [problem, setProblem] = useState('')
 
+  // Tick or untick a tag.
   function toggle(code: string) {
     onEdit?.()
     setChosen((current) => (current.includes(code) ? current.filter((item) => item !== code) : [...current, code]))
   }
 
   function submit(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault()
+    event.preventDefault() // stop the browser from reloading the page
+    // A rating is required; check it here so the user gets an instant message.
     if (!rating) {
       setProblem('Choose a star rating first.')
       return
@@ -40,6 +46,7 @@ export function ReviewForm({ counterpartName, tags, submitting, onSubmit, onEdit
     <form onSubmit={submit} noValidate className="space-y-6">
       <StarInput value={rating} onChange={(value) => { setRating(value); setProblem(''); onEdit?.() }} disabled={submitting} />
 
+      {/* Tag buttons: green when a positive tag is ticked, red for a negative one */}
       {tags.length > 0 && (
         <fieldset disabled={submitting}>
           <legend className="text-sm font-semibold">What stood out? <span className="font-normal text-[#526d65]">(optional)</span></legend>

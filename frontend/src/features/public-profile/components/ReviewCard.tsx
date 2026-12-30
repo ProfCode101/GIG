@@ -2,6 +2,7 @@ import { initials, shortDate } from '../service'
 import type { PublicReview } from '../types'
 import { Stars } from './Stars'
 
+/** One review on a public profile: who wrote it, for which task, stars, comment and tags. */
 export function ReviewCard({ review }: { review: PublicReview }) {
   return (
     <article className="rounded-2xl border border-[#d7e2de] bg-white p-6">

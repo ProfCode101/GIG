@@ -5,13 +5,16 @@ import { notificationLink } from '../display'
 import { useNotificationFeed, useUnreadCount } from '../hooks'
 import { NotificationItem } from './NotificationItem'
 
-const PREVIEW_SIZE = 6
+// The bell icon in the top bar with its dropdown of the latest notifications.
+
+const PREVIEW_SIZE = 6 // how many notifications the dropdown shows
 
 export function NotificationBell() {
   const { session } = useAccountSession()
   const signedIn = session.status === 'authenticated'
   const [open, setOpen] = useState(false)
-  const count = useUnreadCount(signedIn)
+  const count = useUnreadCount(signedIn) // the red number, refreshed every 30 s
+  // The list loads only while the dropdown is open, to avoid needless requests.
   const feed = useNotificationFeed({ limit: PREVIEW_SIZE, enabled: open })
   const wrapper = useRef<HTMLDivElement>(null)
   const panelId = useId()
@@ -31,7 +34,7 @@ export function NotificationBell() {
     }
   }, [open])
 
-  if (!signedIn) return null
+  if (!signedIn) return null // no bell for visitors who are not logged in
   const me = { id: session.account.id, roles: session.account.roles }
   const label = count > 0 ? `Notifications, ${count} unread` : 'Notifications'
 
@@ -48,6 +51,7 @@ export function NotificationBell() {
         <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" className="size-5">
           <path d="M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9M10 21h4" />
         </svg>
+        {/* Red badge; capped at 99+ so it stays small. */}
         {count > 0 && (
           <span aria-hidden="true" className="absolute -top-0.5 -right-0.5 grid min-w-5 place-items-center rounded-full bg-[#ef4444] px-1 text-[11px] leading-5 font-bold text-white">
             {count > 99 ? '99+' : count}
@@ -55,6 +59,7 @@ export function NotificationBell() {
         )}
       </button>
 
+      {/* The dropdown panel. */}
       {open && (
         <div
           id={panelId}

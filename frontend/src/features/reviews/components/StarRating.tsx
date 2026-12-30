@@ -1,5 +1,7 @@
 import { useState } from 'react'
 
+// Star widgets: StarDisplay shows a rating; StarInput lets the user choose one.
+
 const labels = ['', 'Poor', 'Below expectations', 'Okay', 'Good', 'Excellent']
 
 /** Five stars, read-only. */
@@ -17,8 +19,8 @@ type StarInputProps = { value: number; onChange: (rating: number) => void; disab
 
 /** Choose 1 to 5 stars. A radio group underneath, so it works with a keyboard and screen readers. */
 export function StarInput({ value, onChange, disabled = false }: StarInputProps) {
-  const [hover, setHover] = useState(0)
-  const shown = hover || value
+  const [hover, setHover] = useState(0) // the star under the mouse, 0 when none
+  const shown = hover || value // preview the hovered rating, otherwise show the chosen one
 
   return (
     <fieldset disabled={disabled}>
