@@ -114,15 +114,24 @@ def browse_tasks(
     limit: int,
     offset: int,
 ) -> dict:
+    """Search, filter, sort and page through the tasks a worker can apply to.
+
+    A filter that is None is ignored. Filters that are given must all match.
+    Returns one page of tasks in "items" and the number of all matches in "total".
+    """
+    # Tell the database who is asking; its security rules read this.
     _act_as(db, user_id)
 
-   
-    where = ["true"]
+    # Step 1: build the WHERE clause one condition at a time.
+    # "where" holds fixed SQL text; user input goes only into "params" as bound values (:name),
+    # so it is never run as SQL (no SQL injection).
+    where = ["true"]  # keeps the clause valid when no filter is used
     params: dict = {}
     if q:
+        # % and _ are wildcards in ILIKE. Escape them so they are searched as normal characters.
         escaped = q.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
         where.append("(title ilike :q escape '\\' or description ilike :q escape '\\')")
-        params["q"] = f"%{escaped}%"
+        params["q"] = f"%{escaped}%"  # match the text anywhere, ignoring upper/lower case
     if category_id is not None:
         where.append("category_id = :category_id")
         params["category_id"] = category_id
@@ -138,15 +147,21 @@ def browse_tasks(
     if remote is not None:
         where.append("is_remote = :remote")
         params["remote"] = remote
+    # The user types taka but the database stores poisha (1 taka = 100 poisha).
     if min_budget_taka is not None:
         where.append("budget_poisha >= :min_budget")
         params["min_budget"] = min_budget_taka * 100
     if max_budget_taka is not None:
         where.append("budget_poisha <= :max_budget")
         params["max_budget"] = max_budget_taka * 100
-    where_sql = " and ".join(where)
+    where_sql = " and ".join(where)  # a task must match every condition
 
+    # Step 2: count all matches (ignoring the page), so the frontend knows how many pages exist.
+    # v_job_browse is a view that only contains tasks open for applications: funded, not deleted,
+    # deadline not passed, and not rejected by moderation.
     total = db.execute(text(f"select count(*) from gig.v_job_browse where {where_sql}"), params).scalar_one()
+    # Step 3: fetch one page.
+    # A sort order cannot be a bound value, so "sort" picks fixed SQL from the SORTS dictionary.
     rows = (
         db.execute(
             text(
@@ -158,11 +173,13 @@ def browse_tasks(
                     order by {SORTS[sort]}
                     limit :limit offset :offset"""
             ),
+            # The filter values plus the page: skip "offset" rows, return at most "limit".
             {**params, "limit": limit, "offset": offset},
         )
         .mappings()
         .all()
     )
+    # Step 4: turn each row into the shape the API returns (poisha to taka, short description).
     return {"items": [_task_summary(r) for r in rows], "total": total, "limit": limit, "offset": offset}
 
 

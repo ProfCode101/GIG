@@ -1,8 +1,14 @@
+// Shapes of the data. No logic here.
+// To add a new filter: add it to TaskFilters (form value) and TaskQuery (URL value).
+// To show a new field from the backend: add it to TaskSummary (list) or TaskDetail (detail page).
+
 import type { OfferStatus } from '../offers/types'
 import type { Division } from '../profile'
 
+// Allowed sort options. The backend accepts the same words.
 export type TaskSort = 'newest' | 'oldest' | 'budget_high' | 'budget_low' | 'deadline'
 
+// What the form holds. Inputs give text, so numbers are strings here.
 export type TaskFilters = {
   q: string
   categoryId: string
@@ -15,6 +21,7 @@ export type TaskFilters = {
   sort: TaskSort
 }
 
+// What is sent to the backend. "?" means optional. Names match the backend parameters.
 export type TaskQuery = {
   q?: string
   category_id?: number
@@ -29,6 +36,7 @@ export type TaskQuery = {
   offset?: number
 }
 
+// One job in the list (matches TaskSummary in the backend schemas.py).
 export type TaskSummary = {
   id: string
   title: string
@@ -46,6 +54,7 @@ export type TaskSummary = {
   posted_at: string
 }
 
+// One page of results.
 export type TaskListResponse = {
   items: TaskSummary[]
   total: number
@@ -59,6 +68,7 @@ export type TaskCategory = {
   name_en: string
 }
 
+// Choices for the Category and Division dropdowns.
 export type TaskFilterOptions = {
   categories: TaskCategory[]
   divisions: Division[]
@@ -74,12 +84,14 @@ export type MyApplicationBrief = {
   status: OfferStatus
 }
 
+// Everything in TaskSummary, plus these extra fields for the detail page.
 export type TaskDetail = TaskSummary & {
   description: string
   skills: TaskSkill[]
   my_application: MyApplicationBrief | null
 }
 
+// ---- The Job... types below are not used by the Find Work pages. ----
 export type JobDurationUnit = 'hours' | 'days' | 'weeks' | 'months'
 
 export type JobQuery = {

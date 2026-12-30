@@ -1,3 +1,5 @@
+// NOT USED anywhere in the app. The real detail view is pages/JobDetailPage.tsx.
+
 import { useJobDetail } from '../hooks'
 import { OfferForm } from '../../offers'
 
