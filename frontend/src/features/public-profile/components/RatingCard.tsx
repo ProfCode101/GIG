@@ -1,6 +1,7 @@
 import type { RatingSummary } from '../types'
 import { Stars } from './Stars'
 
+/** The rating box: the big average, and a bar per star showing its share of all reviews. */
 export function RatingCard({ rating }: { rating: RatingSummary }) {
   return (
     <section aria-labelledby="rating-title" className="rounded-2xl border border-[#d7e2de] bg-white p-6">
@@ -19,6 +20,7 @@ export function RatingCard({ rating }: { rating: RatingSummary }) {
           </div>
           <ul className="flex-1 space-y-1.5 text-xs text-[#526d65]">
             {(['5', '4', '3', '2', '1'] as const).map((star) => {
+              // e.g. 6 five-star reviews out of 8 -> 75% (count is never 0 here, so no division by zero)
               const share = Math.round((100 * rating.stars[star]) / rating.count)
               return (
                 <li key={star} className="flex items-center gap-2">

@@ -1,3 +1,9 @@
+// React hooks: they hold the state (lists, counts, errors) and call api.ts.
+// Components only draw what a hook gives them and call its functions on clicks.
+//
+//   useUnreadCount             -> the bell's red number
+//   useNotificationFeed        -> a list of notifications (bell dropdown and /notifications page)
+//   useNotificationPreferences -> the email switches
 import { useCallback, useEffect, useState } from 'react'
 import { errorMessage } from '../../shared/api/apiClient'
 import {
@@ -7,11 +13,13 @@ import {
   markAllNotificationsRead,
   markNotificationRead,
   PAGE_SIZE,
+  togglePin,
   updatePreference,
 } from './api'
 import type { AppNotification, NotificationPreference } from './types'
 
-const POLL_MS = 30_000
+const POLL_MS = 30_000 // how often the bell asks the server for new notifications
+// Name of a browser event used to keep the bell and the page list in step (see announce below).
 const CHANGED = 'gig:notifications-changed'
 
 /** Tell every mounted bell and list that the unread count changed (e.g. after marking read). */
@@ -30,7 +38,8 @@ export function useUnreadCount(enabled: boolean) {
   const [count, setCount] = useState(0)
 
   useEffect(() => {
-    if (!enabled) return
+    if (!enabled) return // signed out: no requests
+    // AbortController cancels a request that is still running when a newer one starts.
     let request = new AbortController()
     const refresh = () => {
       request.abort()
@@ -44,6 +53,7 @@ export function useUnreadCount(enabled: boolean) {
     const onFocus = () => document.visibilityState === 'visible' && refresh()
     document.addEventListener('visibilitychange', onFocus)
     const stopListening = onAnnounce(setCount)
+    // Cleanup: React runs this when the bell disappears, so timers and listeners stop.
     return () => {
       request.abort()
       window.clearInterval(timer)
@@ -90,8 +100,11 @@ export function useNotificationFeed({ unreadOnly = false, limit = PAGE_SIZE, ena
   // Keep this list's count in step with the bell (and other lists).
   useEffect(() => onAnnounce((unreadCount) => setState((previous) => ({ ...previous, unreadCount }))), [])
 
+  // Changing reloadKey re-runs the loading effect above, which fetches the first page again.
   const reload = useCallback(() => setReloadKey((value) => value + 1), [])
 
+  // "Load more": fetch the next page (offset = how many we already have) and append it,
+  // skipping any notification already in the list.
   const loadMore = useCallback(async () => {
     setState((previous) => ({ ...previous, loadingMore: true, error: '' }))
     try {
@@ -108,6 +121,8 @@ export function useNotificationFeed({ unreadOnly = false, limit = PAGE_SIZE, ena
     }
   }, [unreadOnly, limit, state.items.length])
 
+  // Optimistic update: show it as read immediately, then tell the server.
+  // The server's reply gives the new unread count, which is announced to the bell.
   const markRead = useCallback(async (id: string) => {
     setState((previous) => ({
       ...previous,
@@ -120,6 +135,17 @@ export function useNotificationFeed({ unreadOnly = false, limit = PAGE_SIZE, ena
     }
   }, [])
 
+  // Pin/unpin: ask the server, then reload, because the server decides the new order
+  // (pinned first). On error (e.g. 409 "up to 3") the message is shown above the list.
+  const pin = useCallback(async (id: string) => {
+    try {
+      await togglePin(id)
+      reload() // the server decides the order, so fetch the list again
+    } catch (cause) {
+      setState((previous) => ({ ...previous, error: errorMessage(cause) })) // shows the "up to 3" message
+    }
+  }, [reload])
+
   const markAllRead = useCallback(async () => {
     try {
       const reply = await markAllNotificationsRead()
@@ -130,7 +156,8 @@ export function useNotificationFeed({ unreadOnly = false, limit = PAGE_SIZE, ena
     }
   }, [])
 
-  return { ...state, hasMore: state.items.length < state.total, reload, loadMore, markRead, markAllRead }
+  // Everything a component can use: the state plus the actions.
+  return { ...state, hasMore: state.items.length < state.total, reload, loadMore, markRead, markAllRead, pin }
 }
 
 /** Email preferences, saved one switch at a time. */
@@ -148,6 +175,7 @@ export function useNotificationPreferences() {
     return () => request.abort()
   }, [])
 
+  // Flip one switch: show the change at once, save it, and flip it back if saving fails.
   const toggle = useCallback(async (type: string, emailEnabled: boolean) => {
     setSaving(type)
     setSavedType(null)

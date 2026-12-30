@@ -1,3 +1,4 @@
+// Hooks that load review data and submit reviews; the page and components only display it.
 import { useCallback, useEffect, useState } from 'react'
 import { errorMessage } from '../../shared/api/apiClient'
 import { getJobReviewState, getPendingReviews, getReviewTags, submitReview } from './api'
@@ -9,10 +10,11 @@ export function useJobReview(jobId: string | undefined) {
   const [tags, setTags] = useState<ReviewTag[]>([])
   const [error, setError] = useState('')
   const [submitting, setSubmitting] = useState(false)
-  const [reloadKey, setReloadKey] = useState(0)
+  const [reloadKey, setReloadKey] = useState(0) // bump it to load everything again
 
+  // Load the review state; if I can review, also load the tags for the form.
   useEffect(() => {
-    if (!jobId) return
+    if (!jobId) return // not signed in yet
     const request = new AbortController()
     getJobReviewState(jobId, request.signal)
       .then(async (next) => {
@@ -28,6 +30,7 @@ export function useJobReview(jobId: string | undefined) {
     return () => request.abort()
   }, [jobId, reloadKey])
 
+  // Send the review. Returns true on success so the caller could react; errors go to "error".
   const submit = useCallback(
     async (draft: Omit<ReviewDraft, 'job_id'>) => {
       if (!jobId) return false

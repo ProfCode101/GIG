@@ -1,6 +1,8 @@
+// Display helpers: labels, colours, where a click leads, and "5 minutes ago" text. No server calls.
 import type { UserRole } from '../auth/types'
 import type { AppNotification, NotificationCategory } from './types'
 
+/** The badge text for each category. */
 export const categoryLabel: Record<NotificationCategory, string> = {
   job: 'Task',
   money: 'Payment',
@@ -10,6 +12,7 @@ export const categoryLabel: Record<NotificationCategory, string> = {
   review: 'Review',
 }
 
+/** The badge colours (Tailwind classes) for each category. */
 export const categoryStyle: Record<NotificationCategory, string> = {
   job: 'bg-[#e6f6f1] text-[#12684f]',
   money: 'bg-[#baf3e9] text-[#063830]',
@@ -19,6 +22,7 @@ export const categoryStyle: Record<NotificationCategory, string> = {
   review: 'bg-[#fff6e0] text-[#7a5a00]',
 }
 
+// Notification types about a hired task's money or progress: they all open the escrow page.
 const escrowTypes = new Set([
   'job_funded',
   'hired',
@@ -41,6 +45,7 @@ const escrowTypes = new Set([
 /** Where clicking a notification takes the user, or null if there is nothing to open. */
 export function notificationLink(item: AppNotification, me: { id: string; roles: UserRole[] }): string | null {
   const job = item.job_id ? encodeURIComponent(item.job_id) : null
+  // Types with their own page first; anything else about a task falls through to escrow below.
   switch (item.type) {
     case 'proposal_received':
       return job ? `/client/jobs/${job}/applicants` : '/client/jobs'

@@ -1,6 +1,9 @@
 import { useNotificationPreferences } from '../hooks'
 import type { NotificationPreference } from '../types'
 
+// The "Email me about" panel on /notifications. Data and saving come from useNotificationPreferences.
+
+/** One on/off switch: a real checkbox (hidden) styled as a slider. */
 function Switch({ item, disabled, onChange }: { item: NotificationPreference; disabled: boolean; onChange: (on: boolean) => void }) {
   return (
     <label className="flex cursor-pointer items-center justify-between gap-4 py-3">
@@ -23,6 +26,7 @@ function Switch({ item, disabled, onChange }: { item: NotificationPreference; di
 
 export function EmailPreferences() {
   const { items, error, saving, savedType, toggle } = useNotificationPreferences()
+  // Optional types get switches; mandatory ones are only listed under "Always emailed".
   const optional = items?.filter((item) => !item.mandatory) ?? []
   const alwaysEmailed = items?.filter((item) => item.mandatory && item.email_enabled) ?? []
   const savedTitle = items?.find((item) => item.type === savedType)?.title

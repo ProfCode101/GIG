@@ -4,11 +4,18 @@ import { ReviewCard } from '../components/ReviewCard'
 import { ReviewForm } from '../components/ReviewForm'
 import { useJobReview } from '../hooks'
 
+// The /reviews/:jobId page. What it shows depends on JobReviewState from the backend:
+//   can_review          -> the form (ReviewForm)
+//   my_review           -> my review, marked "Public" or "Posted, waiting" (double-blind)
+//   their_review        -> their review of me (only after both are revealed)
+//   none of the above   -> the reason I cannot review
+
 const longDate = (iso: string) => new Date(iso).toLocaleDateString(undefined, { dateStyle: 'long' })
 
 export function ReviewPage() {
-  const { jobId } = useParams()
+  const { jobId } = useParams() // from the URL /reviews/:jobId
   const { session } = useAccountSession()
+  // Pass the job id only once signed in, so no request is sent while logged out.
   const { state, tags, error, submitting, submit, clearError } = useJobReview(session.status === 'authenticated' ? jobId : undefined)
 
   if (session.status === 'signed_out') return <Navigate to="/auth" replace state={{ returnTo: `/reviews/${jobId}` }} />
@@ -18,6 +25,7 @@ export function ReviewPage() {
       : <p role="status" className="mx-auto max-w-3xl text-sm text-[#526d65]">Loading review…</p>
   }
 
+  // The other person's name, and links to their profile and mine.
   const name = state.counterpart_name ?? (state.my_role === 'client' ? 'your worker' : 'your client')
   const theirRole = state.my_role === 'client' ? 'worker' : 'client'
   const theirProfile = state.counterpart_user_id ? `/profiles/${state.counterpart_user_id}?role=${theirRole}` : null
@@ -36,6 +44,7 @@ export function ReviewPage() {
       </div>
 
       <div className="mt-6 space-y-6">
+        {/* 1. The form, only when the backend says I may review now */}
         {state.can_review && (
           <section aria-labelledby="write-title" className="rounded-2xl border border-[#d7e2de] bg-white p-5 sm:p-8">
             <h2 id="write-title" className="text-xl font-semibold">How was working with {name}?</h2>
@@ -56,6 +65,7 @@ export function ReviewPage() {
           </section>
         )}
 
+        {/* 2. My review: always visible to me, even while still hidden from them */}
         {state.my_review && (
           <section aria-labelledby="mine-title">
             <h2 id="mine-title" className="sr-only">Your review</h2>
@@ -81,6 +91,7 @@ export function ReviewPage() {
           </section>
         )}
 
+        {/* 3. Their review of me: the backend sends it only after both are revealed */}
         {state.their_review && (
           <section aria-labelledby="theirs-title">
             <h2 id="theirs-title" className="sr-only">Their review of you</h2>
@@ -95,6 +106,7 @@ export function ReviewPage() {
           </section>
         )}
 
+        {/* 4. Cannot review and nothing to show: explain why */}
         {!state.can_review && !state.my_review && (
           <div className="rounded-2xl border border-[#d7e2de] bg-white p-6">
             <p className="font-semibold">{state.reason ?? 'This task can’t be reviewed.'}</p>

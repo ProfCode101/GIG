@@ -11,13 +11,21 @@ import { useReviewList, usePublicProfile } from '../hooks'
 import { monthYear, publicProfilePath, taka } from '../service'
 import type { ProfileRole, PublicProfile } from '../types'
 
+// The /profiles/:userId page. Layout:
+//   ProfileHeader (name, rating, skills, "View as client" switch)
+//   left column:  About (workers), SelectedWork (portfolio), CompletedTasks, Reviews
+//   right column: StatsCard (number boxes), RatingCard (star bars)
+// All data arrives in one request through usePublicProfile.
+
 export function PublicProfilePage() {
-  const { userId = '' } = useParams()
+  const { userId = '' } = useParams() // from the URL /profiles/:userId
   const [searchParams] = useSearchParams()
+  // ?role=worker|client; anything else is ignored and the backend picks the side.
   const asked = searchParams.get('role')
   const role: ProfileRole | null = asked === 'worker' || asked === 'client' ? asked : null
   const { profile, error, loading } = usePublicProfile(userId, role)
 
+  // Error (e.g. 404 "This profile was not found", 403 not verified yet), then loading, then the page.
   if (error) {
     return (
       <section className="mx-auto max-w-3xl rounded-2xl border border-[#d7e2de] bg-white p-8">
@@ -34,6 +42,7 @@ export function PublicProfilePage() {
   return <Profile key={`${profile.user_id}|${profile.role}`} profile={profile} />
 }
 
+/** The page once the profile has loaded. */
 function Profile({ profile }: { profile: PublicProfile }) {
   const worker = profile.role === 'worker'
   const otherRole: ProfileRole = worker ? 'client' : 'worker'
@@ -73,9 +82,11 @@ function Profile({ profile }: { profile: PublicProfile }) {
   )
 }
 
+/** The green top card. otherRole is set only if the person also has the other side. */
 function ProfileHeader({ profile, otherRole }: { profile: PublicProfile; otherRole: ProfileRole | null }) {
   const worker = profile.role === 'worker'
   const { session } = useAccountSession()
+  // The "..." menu (report or block, from the safety feature) is not shown on my own profile.
   const showMenu = session.status === 'authenticated' && !profile.is_me
   return (
     <section className="relative rounded-2xl bg-[#c5f3e7] p-6 sm:p-8">
@@ -135,6 +146,7 @@ function ProfileHeader({ profile, otherRole }: { profile: PublicProfile; otherRo
   )
 }
 
+/** The worker's portfolio cards. */
 function SelectedWork({ profile }: { profile: PublicProfile }) {
   return (
     <section aria-labelledby="work-title">
@@ -162,6 +174,7 @@ function SelectedWork({ profile }: { profile: PublicProfile }) {
   )
 }
 
+/** The latest finished tasks (payment released), with "Showing 5 of N". */
 function CompletedTasks({ profile }: { profile: PublicProfile }) {
   return (
     <section aria-labelledby="tasks-title" className="rounded-2xl border border-[#d7e2de] bg-white p-6">
@@ -192,6 +205,7 @@ function CompletedTasks({ profile }: { profile: PublicProfile }) {
   )
 }
 
+/** The review list with a "Show more reviews" button while some are not loaded yet. */
 function Reviews({ profile }: { profile: PublicProfile }) {
   const { reviews, total, loadMore, loading, error } = useReviewList(profile)
   return (

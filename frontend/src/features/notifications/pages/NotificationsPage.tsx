@@ -6,13 +6,18 @@ import { NotificationItem } from '../components/NotificationItem'
 import { notificationLink } from '../display'
 import { useNotificationFeed } from '../hooks'
 
+// The /notifications page: the full list (All / Unread tabs) on the left, email preferences on the right.
+
 export function NotificationsPage() {
   const { session } = useAccountSession()
+  // The active tab is kept in the URL (?filter=unread), so refresh and the back button keep it.
   const [params, setParams] = useSearchParams()
   const unreadOnly = params.get('filter') === 'unread'
   const signedIn = session.status === 'authenticated'
+  // All list data and actions (markRead, pin, loadMore...) come from this one hook.
   const feed = useNotificationFeed({ unreadOnly, enabled: signedIn })
 
+  // Not logged in: go to the login page, and come back here afterwards.
   if (session.status === 'signed_out') return <Navigate to="/auth" replace state={{ returnTo: '/notifications' }} />
   if (!signedIn) return <p role="status" className="text-sm text-[#526d65]">Loading your account…</p>
 
@@ -40,6 +45,7 @@ export function NotificationsPage() {
       <div className="mt-6 grid gap-6 lg:grid-cols-[minmax(0,1fr)_340px]">
         <section aria-labelledby="feed-title" className="min-w-0">
           <h2 id="feed-title" className="sr-only">Your notifications</h2>
+          {/* All / Unread tabs */}
           <div role="tablist" aria-label="Show" className="flex flex-wrap gap-2">
             {tabs.map((tab) => {
               const active = tab.unread === unreadOnly
@@ -71,15 +77,17 @@ export function NotificationsPage() {
                 </p>
               </div>
             )}
+            {/* The list. The backend already sorted it: pinned first, then newest. */}
             <ul className="divide-y divide-[#d7e2de]">
               {feed.items.map((item) => (
                 <li key={item.id}>
-                  <NotificationItem item={item} to={notificationLink(item, me)} onRead={feed.markRead} />
+                  <NotificationItem item={item} to={notificationLink(item, me)} onRead={feed.markRead} onPin={feed.pin} />
                 </li>
               ))}
             </ul>
           </div>
 
+          {/* Errors from loading, marking or pinning (e.g. "You can pin up to 3 notifications") */}
           {feed.error && (
             <p role="alert" className="mt-3 text-sm text-red-700">
               {feed.error}{' '}

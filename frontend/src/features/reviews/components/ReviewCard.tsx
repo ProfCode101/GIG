@@ -1,6 +1,8 @@
 import type { ReactNode } from 'react'
 import { StarDisplay } from './StarRating'
 
+// A finished review on the review page (mine or theirs). Different from the public profile's ReviewCard.
+
 type ReviewCardProps = {
   heading: string
   rating: number
