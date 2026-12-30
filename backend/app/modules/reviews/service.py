@@ -349,3 +349,54 @@ def list_user_reviews(db: Session, viewer_id: UUID, user_id: UUID, role: str, *,
         "limit": limit,
         "offset": offset,
     }
+
+
+
+
+# ---------- reply to a review ----------
+
+
+def reply_to_review(db: Session, user_id: UUID, review_id: UUID, reply: str) -> dict:
+    """The reviewed person answers a public review, once."""
+    _act_as(db, user_id)
+    # Step 1: load the review, and work out who it is about (the reviewee).
+    row = (
+        db.execute(
+            text(
+                """select id, reply, visible_at, hidden_at,
+                          case reviewee_role when 'worker' then worker_user_id
+                                             else client_user_id end as reviewee_id
+                   from gig.reviews where id = :id"""
+            ),
+            {"id": review_id},
+        )
+        .mappings()
+        .first()
+    )
+    if row is None:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "Review not found")
+    # Step 2: check the rules, one by one.
+    if row["reviewee_id"] != user_id:
+        raise HTTPException(status.HTTP_403_FORBIDDEN, "Only the person who was reviewed can reply")
+    if row["visible_at"] is None or row["hidden_at"] is not None:
+        raise HTTPException(status.HTTP_409_CONFLICT, "You can reply only to a public review")
+    if row["reply"] is not None:
+        raise HTTPException(status.HTTP_409_CONFLICT, "You have already replied to this review")
+    # Step 3: save. "reply is null" also stops two replies sent at the same moment.
+    saved = (
+        db.execute(
+            text(
+                """update gig.reviews set reply = :reply, replied_at = now()
+                   where id = :id and reply is null
+                   returning id, reply, replied_at"""
+            ),
+            {"id": review_id, "reply": reply},
+        )
+        .mappings()
+        .first()
+    )
+    if saved is None:
+        db.rollback()
+        raise HTTPException(status.HTTP_409_CONFLICT, "You have already replied to this review")
+    db.commit()
+    return dict(saved)
